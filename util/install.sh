@@ -178,8 +178,8 @@ function mn_deps {
 			ethtool help2man python-pyflakes python3-pylint \
                         python-pep8 ${PYPKG}-pexpect ${PYPKG}-tk
     else  # Debian/Ubuntu
-        $install gcc make socat psmisc xterm ssh iperf telnet \
-                 ethtool help2man pyflakes3 pylint pycodestyle \
+        $install gcc make socat psmisc xterm x11-xserver-utils ssh iperf \
+                 telnet ethtool help2man pyflakes3 pylint pycodestyle \
                  net-tools bridge-utils \
                  ${PYPKG}-pexpect ${PYPKG}-tk
         # Install pip
