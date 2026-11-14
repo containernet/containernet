@@ -2084,7 +2084,7 @@ class MiniEdit( Frame ):
                     # Attach vlan interfaces
                     if 'vlanInterfaces' in opts:
                         for vlanInterface in opts['vlanInterfaces']:
-                            f.write("    "+name+".cmd('vconfig add "+name+"-eth0 "+vlanInterface[1]+"')\n")
+                            f.write("    "+name+".cmd('ip link add link "+name+"-eth0 name "+name+"-eth0."+vlanInterface[1]+" type vlan id "+vlanInterface[1]+"')\n")
                             f.write("    "+name+".cmd('ifconfig "+name+"-eth0."+vlanInterface[1]+" "+vlanInterface[0]+"')\n")
                     # Run User Defined Start Command
                     if 'startCommand' in opts:
@@ -3012,7 +3012,6 @@ class MiniEdit( Frame ):
                 if 'vlanInterfaces' in opts:
                     if len(opts['vlanInterfaces']) > 0:
                         info( 'Checking that OS is VLAN prepared\n' )
-                        self.pathCheck('vconfig', moduleName='vlan package')
                         moduleDeps( add='8021q' )
             elif 'Docker' in tags:
                 # start docker container
@@ -3078,17 +3077,6 @@ class MiniEdit( Frame ):
 
             else:
                 raise Exception( "Cannot create mystery node: " + name )
-
-    @staticmethod
-    def pathCheck( *args, **kwargs ):
-        "Make sure each program in *args can be found in $PATH."
-        moduleName = kwargs.get( 'moduleName', 'it' )
-        for arg in args:
-            if not quietRun( 'which ' + arg ):
-                showerror(title="Error",
-                      message= 'Cannot find required executable %s.\n' % arg +
-                       'Please make sure that %s is installed ' % moduleName +
-                       'and available in your $PATH.' )
 
     def buildLinks( self, net):
         # Make links
@@ -3180,6 +3168,7 @@ class MiniEdit( Frame ):
                 if 'vlanInterfaces' in opts:
                     for vlanInterface in opts['vlanInterfaces']:
                         info( 'adding vlan interface '+vlanInterface[1], '\n' )
+                        newHost.cmdPrint('ip link add link '+name+'-eth0 name '+name+'-eth0.'+vlanInterface[1]+' type vlan id '+vlanInterface[1])
                         newHost.cmdPrint('ifconfig '+name+'-eth0.'+vlanInterface[1]+' '+vlanInterface[0])
                 # Run User Defined Start Command
                 if 'startCommand' in opts:
