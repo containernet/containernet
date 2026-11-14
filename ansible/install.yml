@@ -1,65 +1,83 @@
-- hosts: localhost
+---
+- name: Install the Containernet dependencies
+  hosts: localhost
+  gather_facts: true
+  vars:
+    # Set it, so that Ansible does not discover the interpreter and warn about it
+    ansible_python_interpreter: /usr/bin/python3
   tasks:
-   - name: updates apt
-     apt:
-      update_cache: yes
+    - name: Install the base packages
+      ansible.builtin.apt:
+        name:
+          - build-essential
+          - ca-certificates
+          - coreutils
+          - curl
+          - iproute2
+          - iptables
+          - net-tools
+          - python3-dev
+          - python3-pip
+          - python3-setuptools
+          - python3-venv
+          - stress-ng
+        update_cache: true
 
-   - name: install basic packages
-     apt:
-      name: [
-        'aptitude', 'apt-transport-https', 'ca-certificates',
-        'curl', 'python3-setuptools', 'python3-dev', 'build-essential',
-        'python3-pip','iptables','software-properties-common',
-        'stress-ng', 'coreutils', 'iproute2', 'net-tools'
-        ]
-      state: present
+    - name: Gather the installed packages
+      ansible.builtin.package_facts:
+        manager: apt
 
-   - name: "Check if Docker-CE is installed"
-     package_facts:
-      manager: "auto"
+    - name: Install Docker CE from the Docker apt repository
+      when:
+        - "'docker-ce' not in ansible_facts['packages']"
+        - "'moby-engine' not in ansible_facts['packages']"
+      block:
+        - name: Download the Docker apt key
+          ansible.builtin.get_url:
+            url: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}/gpg"
+            dest: /etc/apt/keyrings/docker.asc
+            mode: "0644"
 
-   - name: Add Docker CE repository key
-     shell: "curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg"
-     when: "'docker-ce' not in ansible_facts.packages and 'moby-engine' not in ansible_facts.packages"
+        - name: Get the dpkg architecture
+          ansible.builtin.command:
+            cmd: dpkg --print-architecture
+          register: dpkg_arch
+          changed_when: false
+          check_mode: false
 
-   - name: Check system architecture
-     shell: "dpkg --print-architecture"
-     register: arch
-     when: "'docker-ce' not in ansible_facts.packages and 'moby-engine' not in ansible_facts.packages"
+        # deb822_repository needs ansible-core 2.15, Ubuntu 22.04 has 2.10
+        - name: Add the Docker apt repository
+          ansible.builtin.copy:
+            dest: /etc/apt/sources.list.d/docker.sources
+            mode: "0644"
+            content: |
+              Types: deb
+              URIs: https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}
+              Suites: {{ ansible_facts['distribution_release'] }}
+              Components: stable
+              Architectures: {{ dpkg_arch.stdout }}
+              Signed-By: /etc/apt/keyrings/docker.asc
 
-   - name: Check OS Codename
-     shell: "lsb_release -cs"
-     register: codename
-     when: "'docker-ce' not in ansible_facts.packages and 'moby-engine' not in ansible_facts.packages"
+        - name: Install Docker CE
+          ansible.builtin.apt:
+            name: docker-ce
+            update_cache: true
+          # Check mode does not write the repository file, so docker-ce is not found
+          ignore_errors: "{{ ansible_check_mode }}"
 
-   - name: Install Docker CE repository
-     apt_repository:
-       repo: "deb [arch={{arch.stdout}} signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu {{codename.stdout}} stable"
-       filename: "docker"
-     when: "'docker-ce' not in ansible_facts.packages and 'moby-engine' not in ansible_facts.packages"
+    - name: Install the Mininet and Containernet dependencies with util/install.sh
+      ansible.builtin.command:
+        cmd: containernet/util/install.sh -fnv
+        chdir: "{{ playbook_dir | dirname | dirname }}"
+      environment:
+        PYTHON: python3
+      changed_when: true
 
-   - name: install Docker CE
-     apt: name=docker-ce state=present
-     when: "'docker-ce' not in ansible_facts.packages and 'moby-engine' not in ansible_facts.packages"
-
-   - name: find pip executable
-     shell: "which pip3"
-     register: pip_path
-
-   - name: build and install Containernet dependencies (using Mininet installer)
-     shell: PYTHON=python3 containernet/util/install.sh -fnv
-     args:
-       chdir: ../../
-
-   - name: install Containernet binaries
-     shell: make -f Makefile install-mnexec install-manpages
-     args:
-       chdir: ../
-     tags:
-       - notindocker
-
-   - name: download 'ubuntu' docker image for Containernet example
-     shell: docker pull ubuntu:trusty
-     tags:
+    - name: Pull the ubuntu:trusty image for the Containernet examples
+      ansible.builtin.command:
+        cmd: docker pull ubuntu:trusty
+      register: docker_pull
+      changed_when: "'Downloaded newer image' in docker_pull.stdout"
+      tags:
         - notindocker
         - nopull
