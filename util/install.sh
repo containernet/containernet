@@ -199,7 +199,9 @@ function mn_deps {
 
     echo "Installing Containernet core"
     pushd $MININET_DIR/containernet
-    sudo PYTHON=${PYTHON} make install-mnexec install-manpages
+    # The man page of mn needs the Python packages of the venv, which the
+    # user creates after this script. So install only the one of mnexec.
+    sudo PYTHON=${PYTHON} make install-mnexec install-manpages MANPAGES=mnexec.1
     popd
 }
 
