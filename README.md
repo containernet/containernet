@@ -70,25 +70,25 @@ Containernet can be executed within a privileged Docker container (nested contai
 You can build the container locally:
 
 ```bash
-docker build -t containernet/containernet .
+sudo docker build -t containernet/containernet .
 ```
 
 or alternatively pull the latest pre-build container:
 
 ```bash
-docker pull containernet/containernet
+sudo docker pull containernet/containernet
 ```
 
 You can then directly start the default containernet example:
 
 ```bash
-docker run --name containernet -it --rm --privileged --pid='host' --net='host' -v /var/run/docker.sock:/var/run/docker.sock containernet/containernet
+sudo docker run --name containernet -it --rm --privileged --pid='host' --net='host' -v /var/run/docker.sock:/var/run/docker.sock containernet/containernet
 ```
 
 or run an interactive container and drop to the shell:
 
 ```bash
-docker run --name containernet -it --rm --privileged --pid='host' --net='host' -v /var/run/docker.sock:/var/run/docker.sock containernet/containernet /bin/bash
+sudo docker run --name containernet -it --rm --privileged --pid='host' --net='host' -v /var/run/docker.sock:/var/run/docker.sock containernet/containernet /bin/bash
 ```
 
 If the container takes a very long time to create controllers, then you can try adding `--ulimit nofile=524288:524288` to the docker command. The issue is that mnexec.c tries to close all possibly open file descriptors, which may be set to a very high value. The nofile in the container does not even have to match the nofile value of the host shell.
@@ -125,15 +125,15 @@ First, change into the `containernet/examples/basic_webserver` directory.
 Containernet already provides a simple Python server for testing purposes. To build the server image, just run
 
 ```bash
-docker build -f Dockerfile.server -t test_server:latest .
+sudo docker build -f Dockerfile.server -t test_server:latest .
 ```
 
-If you have not added your user to the `docker` group as described [here](https://docs.docker.com/engine/install/linux-postinstall/), you will need to prepend `sudo`. 
+The `docker` commands use `sudo`, because the installation does not add your user to the `docker` group. If you added your user to the `docker` group as described [here](https://docs.docker.com/engine/install/linux-postinstall/), you can omit `sudo`.
 
 We further need a basic client to make a CURL request. Containernet provides that as well. Please run
 
 ```bash
-docker build -f Dockerfile.client -t test_client:latest .
+sudo docker build -f Dockerfile.client -t test_client:latest .
 ```
 
 Now that we have a server and client image, we can create hosts using them. You can either checkout the topology

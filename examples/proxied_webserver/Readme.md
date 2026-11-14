@@ -29,7 +29,7 @@ The server behind the reverse proxy is running an app which counts prime numbers
 To run it, first build the Docker images with
 
 ```sh
-$ ./build.sh
+$ sudo ./build.sh
 ```
 
 Then, start the example with
@@ -111,7 +111,7 @@ You will notice that clients receive their responses much faster now.
 
 ## Monitoring running containers
 
-Sometimes the CLI that is provided when running an experiment is not sufficient. While running Containernet, you can list used containers with `docker ps`. In this scenario it will show something like
+Sometimes the CLI that is provided when running an experiment is not sufficient. While running Containernet, you can list used containers with `sudo docker ps`. In this scenario it will show something like
 
 ```txt
 CONTAINER ID   IMAGE         COMMAND                  CREATED         STATUS         PORTS                                         NAMES
@@ -123,4 +123,4 @@ bb9e64dfb39d   demo_server   "/bin/bash"              4 seconds ago   Up 3 secon
 479b74f79243   demo_client   "/bin/bash"              6 seconds ago   Up 6 seconds
 ```
 
-Here you could for example log into the app container using `docker exec -it bb9e64dfb39d bash`. You can then monitor resource usage with `htop` while simulating a client request through the Containernet CLI in a different terminal session.
+Here you could for example log into the app container using `sudo docker exec -it bb9e64dfb39d bash`. You can then monitor resource usage with `htop` while simulating a client request through the Containernet CLI in a different terminal session.
