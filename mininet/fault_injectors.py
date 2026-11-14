@@ -926,14 +926,16 @@ class NodeInjector:
             cgroup_fraction = self._get_cgroup_size()
             # Run in the background with &, or this will be blocking logging
             stress_base_command = "stress-ng -l {} -t {} --cpu {} --cpu-method int64longdouble &"
-            for i in range(number_of_steps):
+            # stress-ng has a minimum interval of 1 second, and "-t 0" runs without an end
+            step_seconds = max(1, int(degradation_step_length))
+            for i in range(int(self.injection_time / step_seconds)):
                 stress_to_inject = injection_intensity * cgroup_fraction
                 num_cpus = math.ceil(stress_to_inject / 100)
                 stress_per_cpu = int(stress_to_inject / num_cpus) if num_cpus > 0 else 0
 
-                stress_command = stress_base_command.format(stress_per_cpu, int(degradation_step_length), num_cpus)
+                stress_command = stress_base_command.format(stress_per_cpu, step_seconds, num_cpus)
                 self.execute_command_for_node(self.target_process_pid, stress_command, True, self._stress_cgroup())
-                await asyncio.sleep(int(degradation_step_length))
+                await asyncio.sleep(step_seconds)
                 injection_intensity = int(injection_intensity + degradation_step_size)
                 self.execute_command_for_node(self.target_process_pid, None, False)
                 injection_intensity = min(injection_intensity, end_degradation)
