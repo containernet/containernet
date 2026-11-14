@@ -1108,12 +1108,16 @@ class Containernet( Mininet ):
         return SAPswitch
 
     def removeExtSAP(self, sapName):
-        SAPswitch = self.SAPswitches[sapName]
+        SAPswitch = self.SAPswitches.pop(sapName)
         info( 'stopping external SAP:' + SAPswitch.name + ' \n' )
+        for link in [ l for l in self.links
+                      if SAPswitch in ( l.intf1.node, l.intf2.node ) ]:
+            self.delLink( link )
         SAPswitch.stop()
         SAPswitch.terminate()
 
-        self.removeSAPNAT(SAPswitch)
+        if SAPswitch.params.get('NAT', False):
+            self.removeSAPNAT(SAPswitch)
 
 
     def addSAPNAT(self, SAPSwitch):
@@ -1124,7 +1128,7 @@ class Containernet( Mininet ):
         :return:
         """
         SAPip = SAPSwitch.ip
-        SAPNet = str(ipaddress.IPv4Network(unicode(SAPip), strict=False))
+        SAPNet = str(ipaddress.IPv4Network(SAPip, strict=False))
         # due to a bug with python-iptables, removing and finding rules does not succeed when the mininet CLI is running
         # so we use the iptables tool
         # create NAT rule
@@ -1147,7 +1151,7 @@ class Containernet( Mininet ):
     def removeSAPNAT(self, SAPSwitch):
 
         SAPip = SAPSwitch.ip
-        SAPNet = str(ipaddress.IPv4Network(unicode(SAPip), strict=False))
+        SAPNet = str(ipaddress.IPv4Network(SAPip, strict=False))
         # due to a bug with python-iptables, removing and finding rules does not succeed when the mininet CLI is running
         # so we use the iptables tool
         rule0_ = "iptables -t nat -D POSTROUTING ! -o {0} -s {1} -j MASQUERADE".format(SAPSwitch.deployed_name, SAPNet)
@@ -1168,9 +1172,11 @@ class Containernet( Mininet ):
     def stop(self):
         super(Containernet, self).stop()
 
-        info('*** Removing NAT rules of %i SAPs\n' % len(self.SAPswitches))
-        for SAPswitch in self.SAPswitches:
-            self.removeSAPNAT(self.SAPswitches[SAPswitch])
+        NATswitches = [ s for s in self.SAPswitches.values()
+                        if s.params.get('NAT', False) ]
+        info('*** Removing NAT rules of %i SAPs\n' % len(NATswitches))
+        for SAPswitch in NATswitches:
+            self.removeSAPNAT(SAPswitch)
         info("\n")
 
 
