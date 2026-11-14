@@ -467,12 +467,18 @@ class RemoteLink( Link ):
         if ch != '@':
             ch += decode( tunnel.stdout.read() )
             cmd = ' '.join( cmd )
-            raise Exception( 'makeTunnel:\n'
-                             'Tunnel setup failed for '
-                             '%s:%s' % ( node1, node1.dest ) + ' to '
-                             '%s:%s\n' % ( node2, node2.dest ) +
-                             'command was: %s' % cmd + '\n' +
-                             'result was: ' + ch )
+            msg = ( 'makeTunnel:\n'
+                    'Tunnel setup failed for '
+                    '%s:%s' % ( node1, node1.dest ) + ' to '
+                    '%s:%s\n' % ( node2, node2.dest ) +
+                    'command was: %s' % cmd + '\n' +
+                    'result was: ' + ch )
+            # The ssh server refused the tunnel or could not open it
+            if 'Tunnel forwarding failed' in ch:
+                msg += ( '\nThe ssh server of %s must allow tunnels: '
+                         'PermitTunnel yes in its sshd_config'
+                         % node2.serverIP )
+            raise Exception( msg )
         # 3. Move interfaces if necessary
         for node in node1, node2:
             if not self.moveIntf( 'tap9', node ):
