@@ -21,7 +21,7 @@ class testSimplePerf( unittest.TestCase ):
         TOLERANCE = .2
         p = pexpect.spawn( 'python -m mininet.examples.simpleperf testmode' )
         # check iperf results
-        p.expect( "Results: \['10M', '([\d\.]+) .bits/sec", timeout=480 )
+        p.expect( r"Results: \['10M', '([\d\.]+) .bits/sec", timeout=480 )
         measuredBw = float( p.match.group( 1 ) )
         lowerBound = BW * ( 1 - TOLERANCE )
         upperBound = BW + ( 1 + TOLERANCE )
