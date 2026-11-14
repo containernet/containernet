@@ -83,6 +83,11 @@ KERNEL_HEADERS=kernel-headers-${KERNEL_NAME}
 # Treat Raspbian as Debian
 [ "$DIST" = 'Raspbian' ] && DIST='Debian'
 
+# Treat other Debian-based distributions as Debian
+if [ "$DIST" != Ubuntu ] && [ "$DIST" != Debian ] && [ -e /etc/debian_version ]; then
+    DIST=Debian
+fi
+
 DISTS='Ubuntu|Debian|Fedora|RedHatEnterpriseServer|SUSE LINUX'
 if ! echo $DIST | egrep "$DISTS" >/dev/null; then
     echo "Install.sh currently only supports $DISTS."
@@ -445,6 +450,11 @@ function ovs {
     fi
 
     $install openvswitch-switch
+    # Some Debian-based distributions do not start new services by default.
+    # A container build has no systemd.
+    if [ -d /run/systemd/system ]; then
+        sudo systemctl enable --now openvswitch-switch
+    fi
     OVSC=""
     if $install openvswitch-controller; then
         OVSC="openvswitch-controller"
