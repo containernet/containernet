@@ -247,6 +247,10 @@ class RemoteMixin( object ):
            in root namespace
            args: string or list of strings
            returns: stdout and stderr"""
+        # rpopen() runs a list. A shell option (from
+        # OVSSwitch.batchShutdown) would make Popen run only its
+        # first word, so drop it.
+        opts.pop( 'shell', None )
         popen = self.rpopen( *cmd, **opts )
         # info( 'RCMD: POPEN:', popen, '\n' )
         # These loops are tricky to get right.
