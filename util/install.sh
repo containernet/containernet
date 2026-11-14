@@ -208,6 +208,14 @@ function mn_doc {
     sudo pip install doxypy
 }
 
+# Apply patch $1 to the git clone in the current directory if the clone
+# does not have it yet. git apply changes all files of a patch or none.
+function of_patch {
+    local p=$MININET_DIR/containernet/util/openflow-patches/$1
+    git --git-dir=.git apply -R --check $p 2>/dev/null ||
+        git --git-dir=.git apply $p
+}
+
 # The following will cause a full OF install, covering:
 # -user switch
 # The instructions below are an abbreviated version from
@@ -225,14 +233,20 @@ function of {
     fi
     # was: git clone git://openflowswitch.org/openflow.git
     # Use our own fork on github for now:
-    git clone https://github.com/mininet/openflow
+    # A later run keeps the clone, so that work of the user in it stays,
+    # and applies only the patches that the clone does not have yet.
+    # Without a clone, git clone also fills an empty directory, and it
+    # stops on a directory with other content.
+    if [ ! -e $BUILD_DIR/openflow/.git ]; then
+        git clone https://github.com/mininet/openflow
+    fi
     cd $BUILD_DIR/openflow
 
     # Patch controller to handle more than 16 switches
-    patch -p1 < $MININET_DIR/containernet/util/openflow-patches/controller.patch
+    of_patch controller.patch
 
     # Fix common bug under ubuntu where strlcpy is already defined
-    patch -p1 < $MININET_DIR/containernet/util/openflow-patches/strlcpy.patch
+    of_patch strlcpy.patch
 
     # Resume the install:
     ./boot.sh
