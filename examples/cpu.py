@@ -68,11 +68,13 @@ def bwtest( cpuLimits, period_us=100000, seconds=10 ):
             # the client's buffer fill rate
             popen = server.popen( 'iperf -yc -s -p 5001' )
             waitListening( client, server, 5001 )
-            # ignore empty result from waitListening/telnet
-            popen.stdout.readline()
             client.cmd( 'iperf -yc -t %s -c %s' % ( seconds, server.IP() ) )
-            result = decode( popen.stdout.readline() ).split( ',' )
-            bps = float( result[ -1 ] )
+            # ignore empty result from waitListening/telnet,
+            # which only iperf < 2.0.14 reports
+            bps = 0
+            while not bps:
+                result = decode( popen.stdout.readline() ).split( ',' )
+                bps = float( result[ -1 ] )
             popen.terminate()
             net.stop()
             updated = results.get( sched, [] )
