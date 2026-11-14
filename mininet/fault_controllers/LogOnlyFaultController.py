@@ -1,5 +1,5 @@
 """LogOnlyFaultController implements a fault injector that doesn't inject any faults, but can be used to use
-faultloggers. For details, see FaultControllersREADME.md"""
+faultloggers. For details, see FaultyControllers.md"""
 import asyncio
 
 

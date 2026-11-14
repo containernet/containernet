@@ -1,5 +1,5 @@
 """ConfigFileFaultController implements a fault injector that defines faults from a single configuration file.
- For details, see FaultControllersREADME.md"""
+ For details, see FaultyControllers.md"""
 import asyncio
 import re
 

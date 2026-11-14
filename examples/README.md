@@ -100,7 +100,7 @@ This example demonstrates creating a network via a graphical editor.
 This example demonstrates detaching an interface from one switch and
 attaching it another as a basic way to move a host around a network.
 
-#### multiLink.py:
+#### multilink.py:
 
 This example demonstrates the creation of multiple links between
 nodes using a custom Topology class.
