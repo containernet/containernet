@@ -5,6 +5,13 @@
   vars:
     # Set it, so that Ansible does not discover the interpreter and warn about it
     ansible_python_interpreter: /usr/bin/python3
+    # Docker has apt repositories for Ubuntu and Debian only. Other
+    # Ubuntu-based distributions use the Ubuntu repository of their Ubuntu
+    # release. Other Debian-based distributions use the Debian repository
+    # of this release.
+    docker_fallback_release: trixie
+    docker_repo_os: "{{ ansible_facts['distribution'] | lower if ansible_facts['distribution'] in ['Ubuntu', 'Debian'] else ('ubuntu' if ubuntu_codename.stdout else 'debian') }}"
+    docker_repo_suite: "{{ ansible_facts['distribution_release'] if ansible_facts['distribution'] in ['Ubuntu', 'Debian'] else (ubuntu_codename.stdout or docker_fallback_release) }}"
   tasks:
     - name: Install the base packages
       ansible.builtin.apt:
@@ -27,6 +34,13 @@
       ansible.builtin.package_facts:
         manager: apt
 
+    - name: Get the Ubuntu release of an Ubuntu-based distribution
+      ansible.builtin.shell:
+        cmd: . /etc/os-release && echo "${UBUNTU_CODENAME:-}"
+      register: ubuntu_codename
+      changed_when: false
+      check_mode: false
+
     - name: Install Docker CE from the Docker apt repository
       when:
         - "'docker-ce' not in ansible_facts['packages']"
@@ -34,7 +48,7 @@
       block:
         - name: Download the Docker apt key
           ansible.builtin.get_url:
-            url: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}/gpg"
+            url: "https://download.docker.com/linux/{{ docker_repo_os }}/gpg"
             dest: /etc/apt/keyrings/docker.asc
             mode: "0644"
 
@@ -52,8 +66,8 @@
             mode: "0644"
             content: |
               Types: deb
-              URIs: https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}
-              Suites: {{ ansible_facts['distribution_release'] }}
+              URIs: https://download.docker.com/linux/{{ docker_repo_os }}
+              Suites: {{ docker_repo_suite }}
               Components: stable
               Architectures: {{ dpkg_arch.stdout }}
               Signed-By: /etc/apt/keyrings/docker.asc
