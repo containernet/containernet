@@ -992,18 +992,26 @@ class Mininet( object ):
                 pids[ h ].append( h.cmd( 'echo $!' ).strip() )
         outputs = {}
         time = {}
+
+        def cpuUsage( host ):
+            "Return the CPU time of host's cgroup in ns"
+            if host.cgversion == 'cgroup2':
+                with open( '/sys/fs/cgroup/%s/cpu.stat' % host, 'r' ) as f:
+                    stat = dict( line.split() for line in f )
+                # usage_usec is in us
+                return float( stat[ 'usage_usec' ] ) * 1000
+            with open( '/sys/fs/cgroup/cpuacct/%s/cpuacct.usage' %
+                       host, 'r' ) as f:
+                return float( f.read() )
+
         # get the initial cpu time for each host
         for host in hosts:
             outputs[ host ] = []
-            with open( '/sys/fs/cgroup/cpuacct/%s/cpuacct.usage' %
-                       host, 'r' ) as f:
-                time[ host ] = float( f.read() )
+            time[ host ] = cpuUsage( host )
         for _ in range( duration ):
             sleep( 1 )
             for host in hosts:
-                with open( '/sys/fs/cgroup/cpuacct/%s/cpuacct.usage' %
-                           host, 'r' ) as f:
-                    readTime = float( f.read() )
+                readTime = cpuUsage( host )
                 outputs[ host ].append( ( ( readTime - time[ host ] )
                                         / 1000000000 ) / cores * 100 )
                 time[ host ] = readTime

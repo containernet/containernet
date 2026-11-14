@@ -1239,16 +1239,24 @@ class CPULimitedHost( Host ):
     "CPU limited host"
 
     def __init__( self, name, sched='cfs', **kwargs ):
-        Host.__init__( self, name, **kwargs )
         # Initialize class if necessary
         if not CPULimitedHost.inited:
             CPULimitedHost.init()
+        # cgroup v2 has no cpuacct (cpu does the accounting) and no RT
+        # bandwidth control
+        cpu = 'cpu,cpuacct'
+        if self.cgversion == 'cgroup2':
+            if sched == 'rt':
+                raise Exception( "sched='rt' needs cgroup v1: cgroup v2"
+                                 " has no real-time CPU controller\n" )
+            cpu = 'cpu'
+        Host.__init__( self, name, **kwargs )
         # Create a cgroup and move shell into it
-        self.cgroup = 'cpu,cpuacct,cpuset:/' + self.name
+        self.cgroup = cpu + ',cpuset:/' + self.name
         errFail( 'cgcreate -g ' + self.cgroup )
         # We don't add ourselves to a cpuset because you must
         # specify the cpu and memory placement first
-        errFail( 'cgclassify -g cpu,cpuacct:/%s %s' % ( self.name, self.pid ) )
+        errFail( 'cgclassify -g %s:/%s %s' % ( cpu, self.name, self.pid ) )
         # BL: Setting the correct period/quota is tricky, particularly
         # for RT. RT allows very small quotas, but the overhead
         # seems to be high. CFS has a mininimum quota of 1 ms, but
@@ -1289,8 +1297,12 @@ class CPULimitedHost( Host ):
            args: Popen() args, single list, or string
            kwargs: Popen() keyword args"""
         # Tell mnexec to execute command in our cgroup
-        mncmd = kwargs.pop( 'mncmd', [ 'mnexec', '-g', self.name,
-                                       '-da', str( self.pid ) ] )
+        mncmd = [ 'mnexec', '-g', self.name, '-da', str( self.pid ) ]
+        if self.cgversion == 'cgroup2':
+            # mnexec -g only knows cgroup v1, so let cgexec do it
+            mncmd = [ 'cgexec', '-g', 'cpu:/' + self.name,
+                      'mnexec', '-da', str( self.pid ) ]
+        mncmd = kwargs.pop( 'mncmd', mncmd )
         # if our cgroup is not given any cpu time,
         # we cannot assign the RR Scheduler.
         if self.sched == 'rt':
@@ -1371,6 +1383,9 @@ class CPULimitedHost( Host ):
         if not sched:
             sched = self.sched
         if sched == 'rt':
+            if self.cgversion == 'cgroup2':
+                raise Exception( "sched='rt' needs cgroup v1: cgroup v2"
+                                 " has no real-time CPU controller\n" )
             if not f or f < 0:
                 raise Exception( 'Please set a positive CPU fraction'
                                  ' for sched=rt\n' )
@@ -1380,8 +1395,20 @@ class CPULimitedHost( Host ):
         else:
             return
         # Set cgroup's period and quota
-        setPeriod = self.cgroupSet( pstr, period )
-        setQuota = self.cgroupSet( qstr, quota )
+        if self.cgversion == 'cgroup2':
+            # cgroup v2 has both in cpu.max: '<quota> <period>', where
+            # quota 'max' means unlimited
+            value = '%s %s' % ( 'max' if quota < 0 else quota, period )
+            quietRun( [ 'cgset', '-r', 'cpu.max=' + value, '/' + self.name ] )
+            nvalue = quietRun( 'cgget -n -v -r cpu.max /' + self.name ).strip()
+            if nvalue != value:
+                error( '*** error: setCPUFrac: cpu.max set to %s'
+                       ' instead of %s\n' % ( nvalue, value ) )
+            setQuota, setPeriod = [ -1 if v == 'max' else int( v )
+                                    for v in nvalue.split() ]
+        else:
+            setPeriod = self.cgroupSet( pstr, period )
+            setQuota = self.cgroupSet( qstr, quota )
         if sched == 'rt':
             # Set RT priority if necessary
             sched = self.chrt()
@@ -1389,16 +1416,19 @@ class CPULimitedHost( Host ):
 
     def setCPUs( self, cores, mems=0 ):
         "Specify (real) cores that our cgroup can run on"
-        if not cores:
+        if cores is None:
             return
         if isinstance( cores, list ):
             cores = ','.join( [ str( c ) for c in cores ] )
-        self.cgroupSet( resource='cpuset', param='cpus',
-                        value=cores )
         # Memory placement is probably not relevant, but we
-        # must specify it anyway
-        self.cgroupSet( resource='cpuset', param='mems',
-                        value=mems)
+        # must specify it anyway. The kernel shows a list such as
+        # '0,1' as '0-1', so check the exit code, not the value.
+        for param, value in ( ( 'cpus', cores ), ( 'mems', mems ) ):
+            _out, err, exitcode = errRun( 'cgset -r cpuset.%s=%s /%s' % (
+                param, value, self.name ) )
+            if exitcode:
+                error( '*** error: setCPUs: cpuset.%s=%s: %s\n' % (
+                    param, value, err.strip() ) )
         # We have to do this here after we've specified
         # cpus and mems
         errFail( 'cgclassify -g cpuset:/%s %s' % (
@@ -1417,11 +1447,12 @@ class CPULimitedHost( Host ):
         return r
 
     inited = False
+    cgversion = 'cgroup'
 
     @classmethod
     def init( cls ):
         "Initialization for CPULimitedHost class"
-        mountCgroups()
+        cls.cgversion = mountCgroups()
         cls.inited = True
 
 
