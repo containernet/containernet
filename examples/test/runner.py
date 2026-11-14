@@ -13,12 +13,22 @@ from mininet.util import ensureRoot
 from mininet.clean import cleanup
 
 class MininetTestResult( unittest.TextTestResult ):
-    def addFailure( self, test, err ):
-        super( MininetTestResult, self ).addFailure( test, err )
-        cleanup()
-    def addError( self,test, err ):
+    # Python 3.11 and later report a failure before tearDown() runs, so
+    # clean up in stopTest(), which runs after tearDown()
+    problems = None
+    def startTest( self, test ):
+        super( MininetTestResult, self ).startTest( test )
+        self.problems = len( self.failures ) + len( self.errors )
+    def stopTest( self, test ):
+        super( MininetTestResult, self ).stopTest( test )
+        if len( self.failures ) + len( self.errors ) > self.problems:
+            cleanup()
+        self.problems = None
+    # An error in a class or module fixture comes outside of a test
+    def addError( self, test, err ):
         super( MininetTestResult, self ).addError( test, err )
-        cleanup()
+        if self.problems is None:
+            cleanup()
 
 class MininetTestRunner( unittest.TextTestRunner ):
     def _makeResult( self ):
