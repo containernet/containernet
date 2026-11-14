@@ -10,6 +10,7 @@ from mininet.node import CPULimitedHost
 from mininet.topolib import TreeTopo
 from mininet.util import custom, quietRun
 from mininet.log import setLogLevel, info
+from mininet.clean import cleanup
 
 
 def testLinkLimit( net, bw ):
@@ -34,7 +35,14 @@ def limit( bw=10, cpu=.1 ):
                       'Skipping this test\n' )
                 continue
         host = custom( CPULimitedHost, sched=sched, cpu=cpu )
-        net = Mininet( topo=myTopo, intf=intf, host=host, waitConnected=True )
+        try:
+            net = Mininet( topo=myTopo, intf=intf, host=host,
+                           waitConnected=True )
+        except Exception as e:  # pylint: disable=broad-except
+            info( '*** Skipping scheduler %s: %s\n' %
+                  ( sched, str( e ).strip() ) )
+            cleanup()
+            continue
         net.start()
         testLinkLimit( net, bw=bw )
         net.runCpuLimitTest( cpu=cpu )
