@@ -102,10 +102,6 @@ Using Containernet is very similar to using Mininet.
 
 Make sure you are in the `containernet` directory. You can start an example topology with some empty Docker containers connected to the network:
 
-```bash
-sudo python3 examples/containernet_example.py
-```
-
 With the recent update to Ubuntu 24.04, Containernet has to be installed and used in a venv. However, Mininet still requires root rights. You can start your topologies with:
 ```bash
 sudo -E env PATH=$PATH python3 examples/containernet_example.py
@@ -141,7 +137,7 @@ Now that we have a server and client image, we can create hosts using them. You 
 script `demo.py` first or run it directly:
 
 ```bash
-sudo python3 demo.py
+sudo -E env PATH=$PATH python3 demo.py
 ```
 
 If everything worked, you should be able to see following output:
@@ -251,7 +247,7 @@ Your contributions are very welcome! Please fork the GitHub repository and creat
 Please make sure to test your code using
 
 ```bash
-sudo make test
+sudo -E env PATH=$PATH make test
 ```
 
 ### Lead developer
