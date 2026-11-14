@@ -10,7 +10,7 @@ from mininet.util import pexpect
 
 class testMultiLink( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def testMultiLink(self):
         p = pexpect.spawn( 'python -m mininet.examples.multilink' )

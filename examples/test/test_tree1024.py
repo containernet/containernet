@@ -10,7 +10,7 @@ import sys
 
 class testTree1024( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     @unittest.skipIf( '-quick' in sys.argv, 'long test' )
     def testTree1024( self ):

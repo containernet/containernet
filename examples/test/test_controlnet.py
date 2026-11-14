@@ -11,7 +11,7 @@ from sys import stdout
 
 class testControlNet( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def testPingall( self ):
         "Simple pingall test that verifies 0% packet drop in data network"

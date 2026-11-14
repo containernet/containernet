@@ -20,7 +20,7 @@ import sys
 
 class testCPU( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     @unittest.skipIf( '-quick' in sys.argv, 'long test' )
     def testCPU( self ):

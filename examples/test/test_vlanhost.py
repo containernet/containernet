@@ -11,7 +11,7 @@ from mininet.util import quietRun
 
 class testVLANHost( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     @unittest.skipIf( '-quick' in sys.argv, 'long test' )
     def testVLANTopo( self ):
