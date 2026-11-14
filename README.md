@@ -51,6 +51,7 @@ sudo ansible-playbook -i "localhost," -c local containernet/ansible/install.yml
 Finally, install Containernet inside a virtual env. Installing Containernet as root is not possible anymore starting from Ubuntu 24.04 and does not work on Ubuntu 22.04 because of [a setuptools issue](https://github.com/pypa/setuptools/issues/4483)
 
 ```bash
+cd containernet
 python3 -m venv venv
 source venv/bin/activate
 # If you want to install containernet in "edit" mode
@@ -120,7 +121,7 @@ You can exit the CLI using `containernet> exit`.
 ### Running a client-server example
 
 Let's simulate a webserver and a client making requests. For that, we need a server and client image.
-First, change into the `containernet/examples/basic_webserver` directory.
+First, change into the `examples/basic_webserver` directory.
 
 Containernet already provides a simple Python server for testing purposes. To build the server image, just run
 
