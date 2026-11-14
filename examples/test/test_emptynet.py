@@ -9,7 +9,7 @@ from mininet.util import pexpect
 
 class testEmptyNet( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def testEmptyNet( self ):
         "Run simple CLI tests: pingall (verify 0% drop) and iperf (sanity)"

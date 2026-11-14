@@ -9,7 +9,7 @@ from mininet.util import pexpect
 
 class testControllers( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def connectedTest( self, name, cmap ):
         "Verify that switches are connected to the controller specified by cmap"

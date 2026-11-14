@@ -9,7 +9,7 @@ from mininet.util import pexpect
 
 class clusterSanityCheck( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def testClusterPingAll( self ):
         p = pexpect.spawn( 'python -m mininet.examples.clusterSanity' )

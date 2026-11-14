@@ -12,7 +12,7 @@ destIP = '8.8.8.8' # Google DNS
 
 class testNAT( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     @unittest.skipIf( '0 received' in quietRun( 'ping -c 1 %s' % destIP ),
                       'Destination IP is not reachable' )

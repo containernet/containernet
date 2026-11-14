@@ -10,7 +10,7 @@ import sys
 
 class testTreePing64( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     @unittest.skipIf( '-quick' in sys.argv, 'long test' )
     def testTreePing64( self ):

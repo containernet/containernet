@@ -9,7 +9,7 @@ from mininet.util import pexpect
 
 class testMultiTest( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def testMultiTest( self ):
         "Verify pingall (0% dropped) and hX-eth0 interface for each host (ifconfig)"

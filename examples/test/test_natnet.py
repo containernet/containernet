@@ -10,7 +10,7 @@ from mininet.util import quietRun
 
 class testNATNet( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def setUp( self ):
         self.net = pexpect.spawn( 'python -m mininet.examples.natnet' )

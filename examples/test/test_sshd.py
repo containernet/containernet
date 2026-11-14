@@ -43,7 +43,7 @@ class testSSHD( unittest.TestCase ):
                 '-o StrictModes=no -o UseDNS=no -u0' )
         # run example with custom sshd args
         self.net = pexpect.spawn( cmd )
-        self.net.expect( 'mininet>' )
+        self.net.expect( 'containernet>' )
 
     def testSSH( self ):
         "Verify that we can ssh into all hosts (h1 to h4)"

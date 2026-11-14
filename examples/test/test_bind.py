@@ -9,7 +9,7 @@ from mininet.util import pexpect
 
 class testBind( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def setUp( self ):
         self.net = pexpect.spawn( 'python -m mininet.examples.bind' )

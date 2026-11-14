@@ -16,7 +16,7 @@ from mininet.link import Link
 
 class testHwintf( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def setUp( self ):
         self.h3 = Node( 't0', ip='10.0.0.3/8' )

@@ -10,7 +10,7 @@ from mininet.util import quietRun
 
 class testLinuxRouter( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def testPingall( self ):
         "Test connectivity between hosts"
