@@ -59,7 +59,6 @@ import signal
 import select
 import docker
 import json
-from distutils.version import StrictVersion
 from re import findall
 from subprocess import Popen, PIPE
 from sys import exit  # pylint: disable=redefined-builtin
@@ -68,7 +67,8 @@ from time import sleep
 from mininet.log import info, error, warn, debug
 from mininet.util import ( quietRun, errRun, errFail, moveIntf, isShellBuiltin,
                            numCores, retry, mountCgroups, BaseString, decode,
-                           encode, getincrementaldecoder, Python3, which )
+                           encode, getincrementaldecoder, Python3, which,
+                           versionTuple )
 from mininet.moduledeps import moduleDeps, pathCheck, TUN
 from mininet.link import Link, Intf, TCIntf, OVSIntf
 
@@ -1708,8 +1708,7 @@ class OVSSwitch( Switch ):
     @classmethod
     def isOldOVS( cls ):
         "Is OVS ersion < 1.10?"
-        return ( StrictVersion( cls.OVSVersion ) <
-                 StrictVersion( '1.10' ) )
+        return versionTuple( cls.OVSVersion ) < ( 1, 10 )
 
     def dpctl( self, *args ):
         "Run ovs-ofctl command"

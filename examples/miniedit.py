@@ -18,7 +18,6 @@ import os
 import re
 import sys
 
-from distutils.version import StrictVersion
 from functools import partial
 from optparse import OptionParser
 from subprocess import call
@@ -27,7 +26,7 @@ from sys import exit  # pylint: disable=redefined-builtin
 from mininet.log import info, debug, warn, setLogLevel
 from mininet.net import Mininet, VERSION, Containernet
 from mininet.util import (netParse, ipAdd, quietRun,
-                          buildTopo, custom, customClass )
+                          buildTopo, custom, customClass, versionTuple )
 from mininet.term import makeTerm, cleanUpScreens
 from mininet.node import (Controller, RemoteController, NOX, OVSController,
                           CPULimitedHost, Host, Node, Docker,
@@ -360,7 +359,7 @@ class PrefsDialog(tkSimpleDialog.Dialog):
                        'startCLI':startCLI}
         if sw == 'Indigo Virtual Switch':
             self.result['switchType'] = 'ivs'
-            if StrictVersion(MININET_VERSION) < StrictVersion('2.1'):
+            if versionTuple(MININET_VERSION) < (2, 1):
                 self.ovsOk = False
                 showerror(title="Error",
                           message='MiniNet version 2.1+ required. You have '+VERSION+'.')
@@ -374,13 +373,13 @@ class PrefsDialog(tkSimpleDialog.Dialog):
         self.ovsOk = True
         if ovsOf11 == "1":
             ovsVer = self.getOvsVersion()
-            if StrictVersion(ovsVer) < StrictVersion('2.0'):
+            if versionTuple(ovsVer) < (2, 0):
                 self.ovsOk = False
                 showerror(title="Error",
                           message='Open vSwitch version 2.0+ required. You have '+ovsVer+'.')
         if ovsOf12 == "1" or ovsOf13 == "1":
             ovsVer = self.getOvsVersion()
-            if StrictVersion(ovsVer) < StrictVersion('1.10'):
+            if versionTuple(ovsVer) < (1, 10):
                 self.ovsOk = False
                 showerror(title="Error",
                           message='Open vSwitch version 1.10+ required. You have '+ovsVer+'.')
@@ -889,7 +888,7 @@ class SwitchDialog(CustomDialog):
         sw = self.switchType.get()
         if sw == 'Indigo Virtual Switch':
             results['switchType'] = 'ivs'
-            if StrictVersion(MININET_VERSION) < StrictVersion('2.1'):
+            if versionTuple(MININET_VERSION) < (2, 1):
                 self.ovsOk = False
                 showerror(title="Error",
                           message='MiniNet version 2.1+ required. You have '+VERSION+'.')
@@ -1831,7 +1830,7 @@ class MiniEdit( Frame ):
             f.write("from mininet.node import Controller, RemoteController, OVSController\n")
             f.write("from mininet.node import CPULimitedHost, Host, Node\n")
             f.write("from mininet.node import OVSKernelSwitch, UserSwitch\n")
-            if StrictVersion(MININET_VERSION) > StrictVersion('2.0'):
+            if versionTuple(MININET_VERSION) > (2, 0):
                 f.write("from mininet.node import IVSSwitch\n")
             f.write("from mininet.cli import CLI\n")
             f.write("from mininet.log import setLogLevel, info\n")
@@ -3412,7 +3411,7 @@ class MiniEdit( Frame ):
         if name not in self.net.nameToNode:
             return
         term = makeTerm( self.net.nameToNode[ name ], 'Host', term=self.appPrefs['terminalType'] )
-        if StrictVersion(MININET_VERSION) > StrictVersion('2.0'):
+        if versionTuple(MININET_VERSION) > (2, 0):
             self.net.terms += term
         else:
             self.net.terms.append(term)
