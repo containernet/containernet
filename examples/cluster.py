@@ -623,7 +623,7 @@ class RoundRobinPlacer( Placer ):
             node: node"""
         assert node  # please pylint
         # This may be slow with lots of servers
-        server = self.servers[ self.__next__ ]
+        server = self.servers[ self.next ]
         self.next = ( self.next + 1 ) % len( self.servers )
         return server
 
