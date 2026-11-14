@@ -229,7 +229,8 @@ class RemoteMixin( object ):
         params = { 'stdin': PIPE,
                    'stdout': PIPE,
                    'stderr': STDOUT,
-                   'sudo': True }
+                   'sudo': True,
+                   'preexec_fn': self._ignoreSignal }
         params.update( opts )
         return self._popen( *cmd, **params )
 
@@ -273,11 +274,14 @@ class RemoteMixin( object ):
                 sshcmd = list( self.sshcmd )
                 sshcmd.remove( '-tt' )
                 cmd = sshcmd + cmd
+            # Local nodes get it only in rpopen(): a process group
+            # leader makes 'mnexec -d' fork and exit, and Node.cmd()
+            # then restarts the shell that it thinks has died
+            params.update( preexec_fn=self._ignoreSignal )
         else:
             if self.user and not sudo:
                 # Drop privileges
                 cmd = [ 'sudo', '-E', '-u', self.user ] + cmd
-        params.update( preexec_fn=self._ignoreSignal )
         debug( '_popen', cmd, '\n' )
         popen = super( RemoteMixin, self )._popen( cmd, **params )
         return popen
