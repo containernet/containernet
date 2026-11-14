@@ -7,7 +7,7 @@ Dependencies:
 
 Usage (example uses VLAN ID=1000):
     From the command line:
-        sudo mn --custom vlanhost.py --host vlan,vlan=1000
+        sudo env PATH=$PATH mn --custom vlanhost.py --host vlan,vlan=1000
 
     From a script (see exampleUsage function below):
         from functools import partial
@@ -19,7 +19,7 @@ Usage (example uses VLAN ID=1000):
         net = Mininet( host=host, ... )
 
     Directly running this script:
-        sudo python vlanhost.py 1000
+        sudo env PATH=$PATH python vlanhost.py 1000
 
 """
 
