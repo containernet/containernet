@@ -79,6 +79,9 @@ mnexec.1: mnexec
 
 .PHONY: doc
 
+# doxygen does not stop when its input filter fails. Run the filter on each
+# input file first, so that a failure stops make.
 doc: man
+	for f in mininet/*.py; do util/doxify.py $$f > /dev/null || exit 1; done
 	doxygen doc/doxygen.cfg
 	make -C doc/latex
