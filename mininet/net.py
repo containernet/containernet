@@ -450,9 +450,10 @@ class Mininet( object ):
 
         # Allow to add links at runtime
         # (needs attach method provided by OVSSwitch)
-        if isinstance( node1, OVSSwitch ):
+        # Before start(), OVSSwitch.start() adds all ports itself
+        if isinstance( node1, OVSSwitch ) and node1.started:
             node1.attach(link.intf1)
-        if isinstance( node2, OVSSwitch ):
+        if isinstance( node2, OVSSwitch ) and node2.started:
             node2.attach(link.intf2)
 
         self.links.append( link )

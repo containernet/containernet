@@ -59,6 +59,7 @@ import signal
 import select
 import docker
 import json
+from functools import wraps
 from re import findall
 from subprocess import Popen, PIPE
 from sys import exit  # pylint: disable=redefined-builtin
@@ -1688,11 +1689,25 @@ class OVSSwitch( Switch ):
         self._uuids = []  # controller UUIDs
         self.batch = batch
         self.commands = []  # saved commands for batch startup
+        self.started = False  # True from start() to stop()
 
         # add a prefix to the name of the deployed switch, to find it back easier later
         prefix = params.get('prefix', '')
         self.deployed_name = prefix + name
 
+    def __init_subclass__( cls, **kwargs ):
+        """Set the started flag also after the start() of a subclass
+           that does not call OVSSwitch.start()"""
+        super( OVSSwitch, cls ).__init_subclass__( **kwargs )
+        start = cls.__dict__.get( 'start' )
+        if start:
+            @wraps( start )
+            def startFlag( self, *args, **params ):
+                "Run start(), then set the started flag"
+                result = start( self, *args, **params )
+                self.started = True
+                return result
+            cls.start = startFlag
 
     @classmethod
     def setup( cls ):
@@ -1849,6 +1864,7 @@ class OVSSwitch( Switch ):
         if not self.batch:
             for intf in self.intfList():
                 self.TCReapply( intf )
+        self.started = True
 
     # This should be ~ int( quietRun( 'getconf ARG_MAX' ) ),
     # but the real limit seems to be much lower
@@ -1886,6 +1902,7 @@ class OVSSwitch( Switch ):
     def stop( self, deleteIntfs=True ):
         """Terminate OVS switch.
            deleteIntfs: delete interfaces? (True)"""
+        self.started = False
         self.cmd( 'ovs-vsctl del-br', self.deployed_name )
         if self.datapath == 'user':
             self.cmd( 'ip link del', self.deployed_name )
@@ -1913,6 +1930,7 @@ class OVSSwitch( Switch ):
                 if e[0] != errno.EINTR:
                     raise
         for switch in switches:
+            switch.started = False
             switch.terminate()
         return switches
 
