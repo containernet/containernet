@@ -1555,7 +1555,6 @@ class Switch( Node ):
            deleteIntfs: delete interfaces? (True)"""
         if deleteIntfs:
             self.deleteIntfs()
-        self.terminate()
 
     def __repr__( self ):
         "More informative string representation"
@@ -1661,6 +1660,9 @@ class UserSwitch( Switch ):
            deleteIntfs: delete interfaces? (True)"""
         self.cmd( 'kill %ofdatapath' )
         self.cmd( 'kill %ofprotocol' )
+        # Wait for the end of both, so that a start() after this stop()
+        # finds the socket and the listen port free
+        self.cmd( 'wait %ofdatapath %ofprotocol' )
         super( UserSwitch, self ).stop( deleteIntfs )
 
 
@@ -1851,6 +1853,8 @@ class OVSSwitch( Switch ):
                           for name, target in clist )
         # Controller ID list
         cids = ','.join( '@%s' % name for name, _target in clist )
+        # The new controller records get new UUIDs
+        self._uuids = []
         # Try to delete any existing bridges with the same name
         if not self.isOldOVS():
             cargs += ' -- --if-exists del-br %s' % self.deployed_name
