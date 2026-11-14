@@ -75,7 +75,7 @@ Things to do:
 """
 
 from signal import signal, SIGINT, SIG_IGN
-from subprocess import Popen, PIPE, STDOUT
+from subprocess import Popen, PIPE, STDOUT, DEVNULL
 import os
 from random import randrange
 from shlex import quote
@@ -262,8 +262,10 @@ class RemoteMixin( object ):
 
     @staticmethod
     def _ignoreSignal():
-        "Detach from process group to ignore all signals"
-        os.setpgrp()
+        """Detach from the terminal to ignore all its signals.
+           A new process group in the same session is not enough:
+           sudo then stops on SIGTTOU when it uses the terminal"""
+        os.setsid()
 
     def _popen( self, cmd, sudo=True, tt=True, **params):
         """Spawn a process on a remote node
@@ -286,6 +288,9 @@ class RemoteMixin( object ):
             # leader makes 'mnexec -d' fork and exit, and Node.cmd()
             # then restarts the shell that it thinks has died
             params.update( preexec_fn=self._ignoreSignal )
+            # Else ssh reads the stdin of Mininet (popen() gives
+            # none): the keys that the user types at the CLI
+            params.setdefault( 'stdin', DEVNULL )
         else:
             if self.user and not sudo:
                 # Drop privileges
