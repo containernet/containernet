@@ -958,15 +958,20 @@ class Mininet( object ):
                              server.IP() + ' ' + bwArgs )
         debug( 'Client output: %s\n' % cliout )
         servout = ''
-        # We want the last *b/sec from the iperf server output
-        # for TCP, there are two of them because of waitListening
-        count = 2 if l4Type == 'TCP' else 1
-        while len( re.findall( '/sec', servout ) ) < count:
+        # We want the first full report from the iperf server output.
+        # For TCP, iperf < 2.0.14 also reports the waitListening probe
+        # with a zero interval (0.0- 0.0 sec); newer iperf does not
+        # report it at all. So wait for a report with a nonzero interval.
+        report = r'-\s*[\d.]*[1-9][\d.]* sec.*/sec'
+        while not re.search( report, servout ):
             servout += server.monitor( timeoutms=5000 )
         server.sendInt()
         servout += server.waitOutput()
         debug( 'Server output: %s\n' % servout )
-        result = [ self._parseIperf( servout ), self._parseIperf( cliout ) ]
+        # Parse that first report: iperf 2.1.5 reports the client's late
+        # end-of-test UDP datagrams as a new, very short connection
+        result = [ self._parseIperf( re.search( report, servout ).group() ),
+                   self._parseIperf( cliout ) ]
         if l4Type == 'UDP':
             result.insert( 0, udpBw )
         output( '*** Results: %s\n' % result )
