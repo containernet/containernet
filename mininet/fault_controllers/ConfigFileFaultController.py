@@ -50,9 +50,9 @@ class ConfigFileFaultController(BaseFaultController):
             fault_pattern_args = fault_dict.get('pattern_args', None)
 
             # pre_injection_time, injection_time, post_injection_time
-            pre_injection_time = fault_dict.get('pre_injection_time', None)
-            injection_time = fault_dict.get('injection_time', None)
-            post_injection_time = fault_dict.get('post_injection_time', None)
+            pre_injection_time = fault_dict.get('pre_injection_time', 0)
+            injection_time = fault_dict.get('injection_time', 20)
+            post_injection_time = fault_dict.get('post_injection_time', 0)
 
             # fault type - this also decides which injector we use
             if (fault_type_value := fault_dict.get('type', None)) is None:
