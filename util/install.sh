@@ -467,12 +467,6 @@ function ovs {
             sudo update-rc.d $OVSC disable
         fi
     fi
-    # This service seems to hang on 20.04
-    if systemctl list-units | \
-            grep status netplan-ovs-cleanup.service>&/dev/null; then
-        echo 'TimeoutSec=10' | sudo EDITOR='tee -a' \
-        sudo systemctl edit --full netplan-ovs-cleanup.service
-    fi
 }
 
 function remove_ovs {
