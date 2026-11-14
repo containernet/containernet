@@ -1,0 +1,37 @@
+diff --git a/lib/backtrace.c b/lib/backtrace.c
+index 5b61ffe..1f69c94 100644
+--- a/lib/backtrace.c
++++ b/lib/backtrace.c
+@@ -123,6 +123,6 @@ backtrace_capture(struct backtrace *bt)
+     }
+     bt->n_frames = n;
+ #else
+-    bt->n_frames = backtrace(bt->frames, BACKTRACE_MAX_FRAMES);
++    bt->n_frames = backtrace((void **) bt->frames, BACKTRACE_MAX_FRAMES);
+ #endif
+ }
+diff --git a/lib/flow.c b/lib/flow.c
+index 523eff0..16c6f25 100644
+--- a/lib/flow.c
++++ b/lib/flow.c
+@@ -44,7 +44,7 @@
+ #include "vlog.h"
+ #define THIS_MODULE VLM_flow
+ 
+-static struct arp_header *
++static struct arp_eth_header *
+ pull_arp(struct ofpbuf *packet)
+ {
+     if (packet->size >= ARP_ETH_HEADER_LEN) {
+diff --git a/lib/socket-util.c b/lib/socket-util.c
+index c7b5d6d..5b3d602 100644
+--- a/lib/socket-util.c
++++ b/lib/socket-util.c
+@@ -42,6 +42,7 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <sys/resource.h>
++#include <sys/stat.h>
+ #include <sys/un.h>
+ #include <unistd.h>
+ #include "fatal-signal.h"
