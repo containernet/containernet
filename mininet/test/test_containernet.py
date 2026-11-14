@@ -698,11 +698,24 @@ class testCustomTopologies( unittest.TestCase ):
         # In order to test the NAT we spin up another network on the host which
         # is only accessible through a NAT in the Mininet network.
         dockerClient = docker.from_env()
-        dockerClient.networks.create(
-            "test-nat-network",
+        network = dict(
+            name="test-nat-network",
             driver="bridge",
             labels={"com.containernet": ""}
         )
+        # Docker 28 and later block routed access from outside the bridge
+        # to the containers, unless the network allows it. Docker 27
+        # refuses the gateway mode nat-unprotected and does not block it.
+        try:
+            dockerClient.networks.create(
+                options={"com.docker.network.bridge.gateway_mode_ipv4":
+                         "nat-unprotected"},
+                **network
+            )
+        except docker.errors.APIError as e:
+            if "gateway_mode_ipv4" not in str(e):
+                raise
+            dockerClient.networks.create(**network)
         otherContainer = dockerClient.containers.run(
             "ubuntu:trusty",
             network="test-nat-network",
