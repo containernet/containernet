@@ -175,7 +175,7 @@ function mn_deps {
     else  # Debian/Ubuntu
         $install gcc make socat psmisc xterm ssh iperf telnet \
                  ethtool help2man pyflakes3 pylint pycodestyle \
-                 net-tools \
+                 net-tools bridge-utils \
                  ${PYPKG}-pexpect ${PYPKG}-tk
         # Install pip
         $install ${PYPKG}-pip || $install ${PYPKG}-pip-whl
