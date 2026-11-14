@@ -248,6 +248,9 @@ function of {
     # Fix common bug under ubuntu where strlcpy is already defined
     of_patch strlcpy.patch
 
+    # Fix code that GCC 14 and later reject (Debian 13, Ubuntu 26.04)
+    of_patch gcc14.patch
+
     # Resume the install:
     ./boot.sh
     ./configure
