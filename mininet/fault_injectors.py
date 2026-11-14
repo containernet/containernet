@@ -24,6 +24,7 @@ import asyncio
 import json
 import re
 import subprocess
+import os
 import pathlib
 import time
 import math
@@ -700,16 +701,19 @@ class NodeInjector:
         self.fault_args = fault_args
         self.fault_pattern = fault_pattern
         self.fault_pattern_args = fault_pattern_args
-
         if fault_type == "stress_cpu":
-            self.cpu_cgroup_name = self._get_cgroup_name()
+            self.cpu_cgroup_name = self._get_cgroup_name(target_process_pid)
+            # A node with its own cgroup (CPULimitedHost, Docker host) has its CPU limits there:
+            # quota, cpuset or weight. stress-ng then runs in this cgroup.
+            self.node_cgroup = None
+            if self.cpu_cgroup_name != self._get_cgroup_name(os.getpid()):
+                self.node_cgroup = self.cpu_cgroup_name
 
     async def go(self):
         await self.do_injection()
 
-    def _get_cgroup_name(self):
-        # Returns name of the cgroup that the target process is running in
-        pid = self.target_process_pid
+    def _get_cgroup_name(self, pid):
+        # Returns name of the cgroup that the process is running in
         path_to_process_cgroup = f"/proc/{pid}/cgroup"
         cgroup_command = ["cat", path_to_process_cgroup]
         try:
@@ -717,7 +721,8 @@ class NodeInjector:
             cgroup_process.check_returncode()
             cgroup_path = cgroup_process.stdout
             log.debug("cgroups for pid " + str(pid) + ": " + cgroup_path)
-            cpu_cgroup_pattern = r"^(\d*):cpu,cpuacct:/(.*)$"
+            # cgroup v1: "<id>:cpu,cpuacct:/<name>", cgroup v2: "0::/<name>"
+            cpu_cgroup_pattern = r"^(\d*):(?:cpu,cpuacct)?:/(.*)$"
             match = re.search(cpu_cgroup_pattern, cgroup_path, re.MULTILINE)
             cgroup_name = match.group(2)
             return cgroup_name
@@ -726,11 +731,11 @@ class NodeInjector:
             log.error(f"Can't access cgroups information for fault {self.tag}")
         return None
 
-    def execute_command_for_node(self, pid_of_node, command_to_execute, enable):
+    def execute_command_for_node(self, pid_of_node, command_to_execute, enable, cgroup=None):
         """Executes the command on the node. Enable signals whether the command
         is activating or deactivating a fault, which is important for logging.
         If command_to_execute is None, no command is executed, but the information
-        is still passed to the logger"""
+        is still passed to the logger. With cgroup, the command runs in this cpu cgroup"""
         if command_to_execute is None:
             if enable:
                 FaultLogger.set_fault_active(self.tag, self.fault_type, "Dummy command, no action taken", 0)
@@ -740,6 +745,9 @@ class NodeInjector:
 
         base_command = f"nsenter --target {str(pid_of_node)} --net --pid --cgroup "
         full_command = base_command + command_to_execute
+        if cgroup:
+            # nsenter --cgroup does not move the command into the cgroup of the node
+            full_command = f"cgexec -g cpu:{cgroup} " + full_command
 
         # Without this all commands post-pipe aren't executed in the namespace anymore
         if '|' in full_command:
@@ -765,22 +773,39 @@ class NodeInjector:
             log.debug("Command '%s' terminated correctly (retcode %s)\n" % (full_command, retcode))
 
     def _get_cgroup_size(self):
+        "Returns how many CPUs the node can use: its CPU quota, at most the CPUs of its cpuset"
+        # The kernel limits the CPUs of a process in a cpuset to those of the cpuset
+        cpus = len(os.sched_getaffinity(self.target_process_pid))
         size_command = ["cgget", "-g", "cpu", self.cpu_cgroup_name]
         try:
             cgroup_process = subprocess.run(size_command, text=True, capture_output=True)
             cgroup_process.check_returncode()
             cpu_cgroup_details = cgroup_process.stdout
 
-            period_regex = r"^cpu\.cfs_period_us: (\d*)$"
-            quota_regex = r"^cpu\.cfs_quota_us: (\d*)$"
-            cpu_period = re.search(period_regex, cpu_cgroup_details, re.MULTILINE).group(1)
-            cpu_quota = re.search(quota_regex, cpu_cgroup_details, re.MULTILINE).group(1)
+            # cgroup v2 has both values in cpu.max: "<quota> <period>"
+            cpu_max = re.search(r"^cpu\.max: (max|\d+) (\d+)$", cpu_cgroup_details, re.MULTILINE)
+            cfs_period = re.search(r"^cpu\.cfs_period_us: (\d+)$", cpu_cgroup_details, re.MULTILINE)
+            cfs_quota = re.search(r"^cpu\.cfs_quota_us: (-?\d+)$", cpu_cgroup_details, re.MULTILINE)
+            if cpu_max:
+                cpu_quota, cpu_period = cpu_max.groups()
+            elif cfs_period and cfs_quota:
+                cpu_quota, cpu_period = cfs_quota.group(1), cfs_period.group(1)
+            else:
+                # The cpu controller is not enabled in the cgroup, so it has no CPU limit
+                cpu_quota = 'max'
 
+            # No CPU quota ("max" on cgroup v2, -1 on v1): the node can use all CPUs of its cpuset
+            if cpu_quota in ('max', '-1'):
+                return cpus
             cpu_ratio = int(cpu_quota) / int(cpu_period)
-            return cpu_ratio
+            return min(cpu_ratio, cpus)
         except subprocess.CalledProcessError:
             log.error("Tried to find cgroup size for " + self.cpu_cgroup_name + ", but couldn't find it\n")
             return None
+
+    def _stress_cgroup(self):
+        "The cgroup for stress-ng: the one of the node, if the node has its own"
+        return self.node_cgroup
 
     async def _inject_burst(self):
         log.info("Fault %s commencing burst\n" % (self.tag))
@@ -831,7 +856,7 @@ class NodeInjector:
             stress_command = f"stress-ng -l {stress_per_cpu} -t {burst_duration} --cpu {num_cpus} --cpu-method int64longdouble &"
 
             for _ in range(burst_num):
-                self.execute_command_for_node(self.target_process_pid, stress_command, True)
+                self.execute_command_for_node(self.target_process_pid, stress_command, True, self._stress_cgroup())
                 await asyncio.sleep(burst_duration)
                 # Dummy call, to log that the command is likely done
                 self.execute_command_for_node(self.target_process_pid, None, False)
@@ -907,7 +932,7 @@ class NodeInjector:
                 stress_per_cpu = int(stress_to_inject / num_cpus) if num_cpus > 0 else 0
 
                 stress_command = stress_base_command.format(stress_per_cpu, int(degradation_step_length), num_cpus)
-                self.execute_command_for_node(self.target_process_pid, stress_command, True)
+                self.execute_command_for_node(self.target_process_pid, stress_command, True, self._stress_cgroup())
                 await asyncio.sleep(int(degradation_step_length))
                 injection_intensity = int(injection_intensity + degradation_step_size)
                 self.execute_command_for_node(self.target_process_pid, None, False)
@@ -954,7 +979,7 @@ class NodeInjector:
             stress_per_cpu = int(stress_percentage_applied_to_cgroup / num_cpus) if num_cpus > 0 else 0
             duration_in_seconds = self.injection_time
             stress_base_command = f"stress-ng -l {stress_per_cpu} -t {duration_in_seconds} --cpu {num_cpus} --cpu-method int64longdouble &"
-            self.execute_command_for_node(self.target_process_pid, stress_base_command, True)
+            self.execute_command_for_node(self.target_process_pid, stress_base_command, True, self._stress_cgroup())
             await asyncio.sleep(duration_in_seconds)
             # No need to sleep, command runs for as long as indicated
             # Dummy call to log that it's done
