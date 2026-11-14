@@ -2021,6 +2021,9 @@ class MiniEdit( Frame ):
                     if optsExist:
                         f.write("    "+srcName+dstName+" = "+linkOpts+"\n")
                     f.write("    net.addLink("+srcName+", "+dstName)
+                    ports = self.linkPorts( srcName, dstName, linkopts )
+                    for port in ports:
+                        f.write(", "+port+"="+str(ports[port]))
                     if optsExist:
                         f.write(", cls=TCLink , **"+srcName+dstName)
                     f.write(")\n")
@@ -2760,6 +2763,9 @@ class MiniEdit( Frame ):
         linkopts = linkDetail['linkOpts']
         linkBox = LinkDialog(self, title='Link Details', linkDefaults=linkopts)
         if linkBox.result is not None:
+            for port in ( 'port1', 'port2' ):
+                if port in linkopts:
+                    linkBox.result[ port ] = linkopts[ port ]
             linkDetail['linkOpts'] = linkBox.result
             info( 'New link details = ' + str(linkBox.result), '\n' )
 
@@ -3078,6 +3084,16 @@ class MiniEdit( Frame ):
             else:
                 raise Exception( "Cannot create mystery node: " + name )
 
+    def linkPorts( self, srcName, dstName, linkopts ):
+        "Imported ports of a link, without those of a node with external interfaces"
+        # External interfaces are attached first and take the first ports
+        ports = {}
+        for port, name in ( ( 'port1', srcName ), ( 'port2', dstName ) ):
+            opts = self.switchOpts.get( name ) or self.hostOpts.get( name, {} )
+            if port in linkopts and not opts.get( 'externalInterfaces' ):
+                ports[ port ] = linkopts[ port ]
+        return ports
+
     def buildLinks( self, net):
         # Make links
         info( "Getting Links.\n" )
@@ -3087,9 +3103,14 @@ class MiniEdit( Frame ):
             if 'data' in tags:
                 src=link['src']
                 dst=link['dest']
-                linkopts=link['linkOpts']
+                # Files saved after an import can hold the nodes of the link
+                linkopts = { k: v for k, v in link['linkOpts'].items()
+                             if k not in ( 'node1', 'node2' ) }
+                ports = { k: linkopts.pop( k ) for k in ( 'port1', 'port2' )
+                          if k in linkopts }
                 multilink = None
                 srcName, dstName = src[ 'text' ], dst[ 'text' ]
+                ports = self.linkPorts( srcName, dstName, ports )
                 srcNode, dstNode = net.nameToNode[ srcName ], net.nameToNode[ dstName ]
                 
                 # MULTIHOMING support
@@ -3126,13 +3147,13 @@ class MiniEdit( Frame ):
                 # TODO combination between TCLink and multilink does not work right now
                 if multilink:
                     print(("Adding multihome link: {}".format(multilink)))
-                    net.addLink(srcNode, dstNode, **multilink)
+                    net.addLink(srcNode, dstNode, **dict(multilink, **ports))
                 elif linkopts:
-                    net.addLink(srcNode, dstNode, cls=TCLink, **linkopts)
+                    net.addLink(srcNode, dstNode, cls=TCLink, **dict(linkopts, **ports))
                 else:
                     # debug( str(srcNode) )
                     # debug( str(dstNode), '\n' )
-                    net.addLink(srcNode, dstNode)
+                    net.addLink(srcNode, dstNode, **ports)
                 self.canvas.itemconfig(key, dash=())
 
 
@@ -3574,17 +3595,17 @@ class MiniEdit( Frame ):
 
         info( 'links:'+str(len(topo.links())), '\n' )
         #[('h1', 's3'), ('h2', 's4'), ('s3', 's4')]
-        for link in topo.links():
-            info( str(link), '\n' )
-            srcNode = link[0]
+        for srcNode, destNode, linkInfo in topo.links( withInfo=True ):
+            info( str( ( srcNode, destNode ) ), '\n' )
             src = self.findWidgetByName(srcNode)
             sx, sy = self.canvas.coords( self.widgetToItem[ src ] )
 
-            destNode = link[1]
             dest = self.findWidgetByName(destNode)
             dx, dy = self.canvas.coords( self.widgetToItem[ dest]  )
 
-            params = topo.linkInfo( srcNode, destNode )
+            # Keep the link options and the ports, not the nodes of the link
+            params = { k: v for k, v in linkInfo.items()
+                       if k not in ( 'node1', 'node2' ) }
             info( 'Link Parameters='+str(params), '\n' )
 
             self.link = self.canvas.create_line( sx, sy, dx, dy, width=4,
