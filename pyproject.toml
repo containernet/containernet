@@ -13,7 +13,6 @@ dependencies = [
     "setuptools",
     "urllib3",
     "docker",
-    "python-iptables",
     "pytest",
     "pyyaml",
     "tcconfig",
