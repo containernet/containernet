@@ -78,7 +78,10 @@ class simpleTestTopology( unittest.TestCase ):
         Creates a Mininet instance and automatically adds some
         nodes to it.
         """
-        self.net = Containernet( controller=Controller )
+        # start() does not wait for the switches to connect to the
+        # controller, and a secure-mode switch drops packets until then.
+        # OVS reports the connection within 5 s. Wait at most 30 s.
+        self.net = Containernet( controller=Controller, waitConnected=30 )
         self.net.addController( 'c0' )
 
         # add some switches
