@@ -82,14 +82,13 @@ import sys
 import re
 from itertools import groupby
 from operator import attrgetter
-from distutils.version import StrictVersion
 
 from mininet.node import Node, Host, OVSSwitch, Controller
 from mininet.link import Link, Intf
 from mininet.net import Mininet
 from mininet.topo import LinearTopo
 from mininet.topolib import TreeTopo
-from mininet.util import quietRun, errRun, decode
+from mininet.util import quietRun, errRun, decode, versionTuple
 from mininet.examples.clustercli import CLI
 from mininet.log import setLogLevel, debug, info, error
 from mininet.clean import addCleanupCallback
@@ -323,8 +322,7 @@ class RemoteOVSSwitch( RemoteMixin, OVSSwitch ):
             # pylint: enable=not-callable
             cls.OVSVersions[ self.server ] = re.findall(
                 r'\d+\.\d+', vers )[ 0 ]
-        return ( StrictVersion( cls.OVSVersions[ self.server ] ) <
-                 StrictVersion( '1.10' ) )
+        return versionTuple( cls.OVSVersions[ self.server ] ) < ( 1, 10 )
 
     @classmethod
     # pylint: disable=arguments-differ

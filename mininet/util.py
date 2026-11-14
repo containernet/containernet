@@ -208,6 +208,10 @@ def which(cmd, **kwargs ):
 
 # pylint: enable=maybe-no-member
 
+def versionTuple( version ):
+    "Return a version string such as '2.17.9' as a tuple of numbers"
+    return tuple( int( n ) for n in version.split( '.' ) )
+
 def isShellBuiltin( cmd ):
     "Return True if cmd is a bash builtin."
     if isShellBuiltin.builtIns is None:
