@@ -89,7 +89,8 @@ from mininet.link import Link, Intf
 from mininet.net import Mininet
 from mininet.topo import LinearTopo
 from mininet.topolib import TreeTopo
-from mininet.util import quietRun, errRun, decode, versionTuple
+from mininet.util import ( quietRun, errRun, decode, versionTuple,
+                            makeIntfPair )
 from mininet.examples.clustercli import CLI
 from mininet.log import setLogLevel, debug, info, error
 from mininet.clean import addCleanupCallback
@@ -403,9 +404,11 @@ class RemoteLink( Link ):
         server1 = getattr( node1, 'server', 'localhost' )
         server2 = getattr( node2, 'server', 'localhost' )
         if server1 == server2:
-            # Link within same server
-            return Link.makeIntfPair( intfname1, intfname2, addr1, addr2,
-                                      node1, node2, deleteIntfs=deleteIntfs )
+            # Link within same server: make it on that server
+            runCmd = None if server1 == 'localhost' else node1.rcmd
+            return makeIntfPair( intfname1, intfname2, addr1, addr2,
+                                 node1, node2, deleteIntfs=deleteIntfs,
+                                 runCmd=runCmd )
         # Otherwise, make a tunnel
         self.tunnel = self.makeTunnel( node1, node2, intfname1, intfname2,
                                        addr1, addr2 )
@@ -530,9 +533,11 @@ class RemoteGRELink( RemoteLink ):
         server1 = getattr( node1, 'server', 'localhost' )
         server2 = getattr( node2, 'server', 'localhost' )
         if server1 == server2:
-            # Link within same server
-            Link.makeIntfPair( intfname1, intfname2, addr1, addr2,
-                               node1, node2, deleteIntfs=deleteIntfs )
+            # Link within same server: make it on that server
+            runCmd = None if server1 == 'localhost' else node1.rcmd
+            makeIntfPair( intfname1, intfname2, addr1, addr2,
+                          node1, node2, deleteIntfs=deleteIntfs,
+                          runCmd=runCmd )
             # Need to reduce the MTU of all emulated hosts to 1450 for GRE
             # tunneling, otherwise packets larger than 1400 bytes cannot be
             # successfully transmitted through the tunnel.

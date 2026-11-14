@@ -260,30 +260,31 @@ def makeIntfPair( intf1, intf2, addr1=None, addr2=None, node1=None, node2=None,
         We create the veth pair inside the default netns and move them
         into their netns (container) afterwards.
     """
+    # runCmd runs in the default namespace of the server of both nodes
+    # (default: this host)
+    sh = runCmd or partial( quietRun, shell=True )
     if deleteIntfs:
         # Delete any old interfaces with the same names
-        quietRun( 'ip link del ' + intf1, shell=True )
-        quietRun( 'ip link del ' + intf2, shell=True )
+        sh( 'ip link del ' + intf1 )
+        sh( 'ip link del ' + intf2 )
 
     # first: create the veth pair in default namespace
     if addr1 is None and addr2 is None:
-        cmdOutput = quietRun( 'ip link add name %s '
-                              'type veth peer name %s ' %
-                              ( intf1, intf2 ),
-                              shell=True )
+        cmdOutput = sh( 'ip link add name %s '
+                        'type veth peer name %s ' %
+                        ( intf1, intf2 ) )
     else:
-        cmdOutput = quietRun( 'ip link add name %s '
-                              'address %s '
-                              'type veth peer name %s '
-                              'address %s ' %
-                              (  intf1, addr1, intf2, addr2 ),
-                              shell=True )
+        cmdOutput = sh( 'ip link add name %s '
+                        'address %s '
+                        'type veth peer name %s '
+                        'address %s ' %
+                        (  intf1, addr1, intf2, addr2 ) )
     if cmdOutput:
         raise Exception( "Error creating interface pair (%s,%s): %s " %
                          ( intf1, intf2, cmdOutput ) )
     # second: move both endpoints into the corresponding namespaces
-    moveIntf(intf1, node1)
-    moveIntf(intf2, node2)
+    moveIntf( intf1, node1, runCmd=runCmd or quietRun )
+    moveIntf( intf2, node2, runCmd=runCmd or quietRun )
 
 def retry( retries, delaySecs, fn, *args, **keywords ):
     """Try something several times before giving up.
@@ -299,14 +300,15 @@ def retry( retries, delaySecs, fn, *args, **keywords ):
         error( "*** gave up after %i retries\n" % tries )
         exit( 1 )
 
-def moveIntfNoRetry( intf, dstNode, printError=False ):
+def moveIntfNoRetry( intf, dstNode, printError=False, runCmd=quietRun ):
     """Move interface to node, without retrying.
        intf: string, interface
         dstNode: destination Node
-        printError: if true, print error"""
+        printError: if true, print error
+        runCmd: function to run shell commands (quietRun)"""
     intf = str( intf )
     cmd = 'ip link set %s netns %s' % ( intf, dstNode.pid )
-    cmdOutput = quietRun( cmd )
+    cmdOutput = runCmd( cmd )
     # If ip link set does not produce any output, then we can assume
     # that the link has been moved successfully.
     if cmdOutput:
@@ -318,13 +320,14 @@ def moveIntfNoRetry( intf, dstNode, printError=False ):
     return True
 
 def moveIntf( intf, dstNode, printError=True,
-              retries=3, delaySecs=0.001 ):
+              retries=3, delaySecs=0.001, runCmd=quietRun ):
     """Move interface to node, retrying on failure.
        intf: string, interface
        dstNode: destination Node
-       printError: if true, print error"""
+       printError: if true, print error
+       runCmd: function to run shell commands (quietRun)"""
     retry( retries, delaySecs, moveIntfNoRetry, intf, dstNode,
-           printError=printError )
+           printError=printError, runCmd=runCmd )
 
 # Support for dumping network
 
