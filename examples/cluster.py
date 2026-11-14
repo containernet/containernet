@@ -78,6 +78,7 @@ from signal import signal, SIGINT, SIG_IGN
 from subprocess import Popen, PIPE, STDOUT
 import os
 from random import randrange
+from shlex import quote
 import sys
 import re
 from itertools import groupby
@@ -132,8 +133,13 @@ class ClusterCleanup( object ):
                 # Handled by mininet.clean.cleanup()
                 continue
             else:
+                # mn is in the venv, which is not on the PATH of sudo.
+                # Give it our PATH: the servers use the same install path.
+                # The shell of su and the remote shell both parse it.
+                remote = 'sudo env %s mn -c' % quote(
+                    'PATH=' + os.environ[ 'PATH' ] )
                 cmd = [ 'su', user, '-c',
-                        'ssh %s@%s sudo mn -c' % ( user, server ) ]
+                        'ssh %s@%s %s' % ( user, server, quote( remote ) ) ]
                 info( cmd, '\n' )
                 info( quietRun( cmd ) )
 
@@ -179,7 +185,8 @@ class RemoteMixin( object ):
         self.splitInit = splitInit
         if self.user and self.server != 'localhost':
             self.dest = '%s@%s' % ( self.user, self.serverIP )
-            self.sshcmd = [ 'sudo', '-E', '-u', self.user ] + self.sshbase
+            self.sshcmd = [ 'sudo', '--preserve-env=SSH_AUTH_SOCK',
+                            '-u', self.user ] + self.sshbase
             if self.controlPath:
                 self.sshcmd += [ '-o', 'ControlPath=' + self.controlPath,
                                  '-o', 'ControlMaster=auto',
@@ -267,7 +274,7 @@ class RemoteMixin( object ):
             cmd = cmd.split()
         if self.isRemote:
             if sudo:
-                cmd = [ 'sudo', '-E' ] + cmd
+                cmd = [ 'sudo' ] + cmd
             if tt:
                 cmd = self.sshcmd + cmd
             else:
@@ -282,7 +289,8 @@ class RemoteMixin( object ):
         else:
             if self.user and not sudo:
                 # Drop privileges
-                cmd = [ 'sudo', '-E', '-u', self.user ] + cmd
+                cmd = [ 'sudo', '--preserve-env=SSH_AUTH_SOCK',
+                        '-u', self.user ] + cmd
         debug( '_popen', cmd, '\n' )
         popen = super( RemoteMixin, self )._popen( cmd, **params )
         return popen
@@ -804,7 +812,7 @@ class MininetCluster( Mininet ):
                 continue
             info( server, '' )
             dest = '%s@%s' % ( self.user, ip )
-            cmd = [ 'sudo', '-E', '-u', self.user ]
+            cmd = [ 'sudo', '--preserve-env=SSH_AUTH_SOCK', '-u', self.user ]
             cmd += self.sshcmd + [ '-n', dest, 'sudo true' ]
             debug( ' '.join( cmd ), '\n' )
             _out, _err, code = errRun( cmd )
@@ -817,8 +825,11 @@ class MininetCluster( Mininet ):
             error( '*** Server precheck failed.\n'
                    '*** Make sure that the above ssh command works'
                    ' correctly.\n'
-                   '*** You may also need to run mn -c on all nodes, and/or\n'
-                   '*** use sudo -E.\n' )
+                   '*** You may also need to run mn -c on all nodes.\n'
+                   '*** If your ssh key is in an ssh agent, give the agent'
+                   ' to root, for example:\n'
+                   '*** sudo env PATH=$PATH SSH_AUTH_SOCK=$SSH_AUTH_SOCK'
+                   ' mn --cluster ...\n' )
             sys.exit( 1 )
         info( '\n' )
 
