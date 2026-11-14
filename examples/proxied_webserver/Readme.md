@@ -35,7 +35,7 @@ $ ./build.sh
 Then, start the example with
 
 ```sh
-$ sudo ./demo.py
+$ sudo env PATH=$PATH python3 demo.py
 ```
 
 You should find yourself in the CLI and can inspect the network with

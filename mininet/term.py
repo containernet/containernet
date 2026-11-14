@@ -7,9 +7,17 @@ Optionally uses gnome-terminal.
 """
 
 from os import environ
+from os.path import exists, expanduser
 
 from mininet.log import error
 from mininet.util import quietRun, errRun
+
+# sudo sets HOME to the home of root, so X programs of root do not find
+# the X cookie that "ssh -X" puts into ~/.Xauthority of the user
+if 'SUDO_USER' in environ and 'XAUTHORITY' not in environ:
+    xauthority = expanduser( '~%s/.Xauthority' % environ[ 'SUDO_USER' ] )
+    if exists( xauthority ):
+        environ[ 'XAUTHORITY' ] = xauthority
 
 def tunnelX11( node, display=None):
     """Create an X11 tunnel from node:6000 to the root host

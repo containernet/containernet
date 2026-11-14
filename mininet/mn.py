@@ -5,10 +5,10 @@ Mininet runner
 author: Brandon Heller (brandonh@stanford.edu)
 
 To see options:
-  sudo mn -h
+  sudo env PATH=$PATH mn -h
 
 Example to pull custom params (topo, switch, etc.) from a file:
-  sudo mn --custom ~/mininet/custom/custom_example.py
+  sudo env PATH=$PATH mn --custom ~/mininet/custom/custom_example.py
 """
 
 import os

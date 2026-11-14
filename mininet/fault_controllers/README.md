@@ -38,7 +38,7 @@ Make sure you are in the `faultynet` directory. You can start a simple example t
 through one of the provided examples:
 
 ```bash
-sudo python3 examples/faultinjector_examples/traffic_with_loss_example.py
+sudo env PATH=$PATH python3 examples/faultinjector_examples/traffic_with_loss_example.py
 ```
 This example, as well as the other ones, launch a net, inject faults into that net, and then shutdown. This process
 mirrors how Faultynet might be used in a CI pipeline.

@@ -104,7 +104,13 @@ Make sure you are in the `containernet` directory. You can start an example topo
 
 With the recent update to Ubuntu 24.04, Containernet has to be installed and used in a venv. However, Mininet still requires root rights. You can start your topologies with:
 ```bash
-sudo -E env PATH=$PATH python3 examples/containernet_example.py
+sudo env PATH=$PATH python3 examples/containernet_example.py
+```
+
+`env PATH=$PATH` gives the command the `PATH` of your venv. Do not use `sudo -E` for this. The `sudo` of Ubuntu 26.04 and later (sudo-rs) ignores `-E`. `sudo` does not give most other variables of your environment to the command. If the command needs one of them, give it in the same way. For example, for `DOCKER_HOST`:
+
+```bash
+sudo env PATH=$PATH DOCKER_HOST=$DOCKER_HOST python3 examples/containernet_example.py
 ```
 
 After launching the emulated network, you can interact with the involved containers through Mininet's interactive CLI. You can for example:
@@ -137,7 +143,7 @@ Now that we have a server and client image, we can create hosts using them. You 
 script `demo.py` first or run it directly:
 
 ```bash
-sudo -E env PATH=$PATH python3 demo.py
+sudo env PATH=$PATH python3 demo.py
 ```
 
 If everything worked, you should be able to see following output:
@@ -247,7 +253,7 @@ Your contributions are very welcome! Please fork the GitHub repository and creat
 Please make sure to test your code using
 
 ```bash
-sudo -E env PATH=$PATH make test
+sudo env PATH=$PATH make test
 ```
 
 ### Lead developer

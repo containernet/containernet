@@ -90,7 +90,7 @@ sudo ./setup-mig.sh --num-gpus <Number of GPUs in your system>
 Run the `ray_training.py` script with the appropriate options using the following command:
 
 ```bash
-sudo python3 ray_training.py [options]
+sudo env PATH=$PATH python3 ray_training.py [options]
 ```
 
 The available options for the script are:
@@ -107,13 +107,13 @@ The available options for the script are:
 For example, to run the script with 16 CPUs assigned to each container with a data directory of `/root/data`, a results directory of `/root/results`, 3 nodes, and a delay of 10 milliseconds between all nodes, use the following command:
 
 ```bash
-sudo python3 ray_training.py --data-dir /root/data --results-dir /root/results --num-nodes 3 --delay 10 --cpus-per-node 16
+sudo env PATH=$PATH python3 ray_training.py --data-dir /root/data --results-dir /root/results --num-nodes 3 --delay 10 --cpus-per-node 16
 ```
 
 A similar setup using GPUs might look like this
 
 ```bash
-sudo python3 ray_training.py --data-dir /root/data --results-dir /root/results --num-nodes 3 --delay 10 --gpu-instances GPU-38f8fa35-6e28-024a-aa8d-893ad0020924 GPU-38f8fa35-6e28-024a-aa8d-893ad0020924 GPU-3ffbb989-4b31-b7f7-939b-608b48b920a8
+sudo env PATH=$PATH python3 ray_training.py --data-dir /root/data --results-dir /root/results --num-nodes 3 --delay 10 --gpu-instances GPU-38f8fa35-6e28-024a-aa8d-893ad0020924 GPU-38f8fa35-6e28-024a-aa8d-893ad0020924 GPU-3ffbb989-4b31-b7f7-939b-608b48b920a8
 ```
 
 ### Run Experiments
