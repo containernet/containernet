@@ -9,7 +9,10 @@ else
   host=$1
 fi
 
-container=`docker ps | grep "mn.$host$" | awk '{print $10};'`
+# Use sudo only if the user has no access to docker (no docker group)
+docker=docker
+$docker ps -q > /dev/null 2>&1 || docker="sudo docker"
+container=`$docker ps --format '{{.Names}}' | grep -x "mn.$host"`
 pid=`ps ax | grep "mininet:$host$" | grep bash | grep -v mnexec | awk '{print $1};'`
 
 if [ "$container" == "" ]; then
@@ -26,9 +29,12 @@ fi
 
 if [ -z $2 ]; then
   cmd='bash'
+  # docker exec -i reads all of the input, so only the shell gets it
+  input=-i
 else
   shift
   cmd=$*
+  input=
 fi
 
 cgroup=/sys/fs/cgroup/cpu/$host
@@ -47,7 +53,8 @@ if [ -d $rootdir -a -x $rootdir/bin/bash ]; then
 fi
 
 if [ "$container" != "" ]; then
-  cmd="docker exec $container bash -c '$cmd'"
+  [ -n "$input" ] && [ -t 0 ] && [ -t 1 ] && [ -t 2 ] && input=-it
+  cmd="$docker exec $input $container bash -c '$cmd'"
 else
   cmd="exec sudo $cgexec mnexec $cg -a $pid $cmd"
 fi
