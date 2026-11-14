@@ -53,13 +53,13 @@ This folder contains code and examples for executing distributed Machine Learnin
 Build the container with
 
 ```bash
-docker build -t ray .
+sudo docker build -t ray .
 ```
 
 If you want to use GPUs, you need to build the container using the GPU Dockerfile
 
 ```bash
-docker build -t ray:gpu -f Dockerfile.gpu .
+sudo docker build -t ray:gpu -f Dockerfile.gpu .
 ```
 
 ### Multi-Instance GPUs
