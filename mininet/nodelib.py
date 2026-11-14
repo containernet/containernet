@@ -39,7 +39,7 @@ class LinuxBridge( Switch ):
         self.cmd( 'brctl delbr', self )
         self.cmd( 'brctl addbr', self )
         if self.stp:
-            self.cmd( 'brctl setbridgeprio', self.prio )
+            self.cmd( 'brctl setbridgeprio', self, self.prio )
             self.cmd( 'brctl stp', self, 'on' )
         for i in self.intfList():
             if self.name in i.name:
