@@ -34,7 +34,7 @@ Reboot your system to apply.
 ## Running a basic example
 
 
-Make sure you are in the `faultynet` directory. You can start a simple example topology with some nodes and some faults
+Make sure you are in the `containernet` directory. You can start a simple example topology with some nodes and some faults
 through one of the provided examples:
 
 ```bash
@@ -42,8 +42,8 @@ sudo env PATH=$PATH python3 examples/faultinjector_examples/traffic_with_loss_ex
 ```
 This example, as well as the other ones, launch a net, inject faults into that net, and then shutdown. This process
 mirrors how Faultynet might be used in a CI pipeline.
-Each test case comes with a .yml config file which shares its name. To modify the faults injected in the `traffic_with_loss.py` example
-modify the `traffic_with_loss.yml` file in the same folder.
+Each test case comes with a .yml config file which shares its name. To modify the faults injected in the `traffic_with_loss_example.py` example
+modify the `traffic_with_loss_example.yml` file in the same folder.
 
 Currently, all examples use the only implemented FaultController, `ConfigFileFaultController`, which was designed for
 repeatable usage in testing pipelines and offers limited interactivity. This fault controller is automatically started
@@ -51,7 +51,7 @@ when the corresponding net ist started, and faults are activated and deactivated
 For more interactivity, Mininets `CLI()` method can be called and used normally, but due to the timer-based fault scheduling of
 `ConfigFileFaultController` this comes with inherent limitations.
 
-For more details about available controllers, see [FaultControllersREADME.md]([FaultControllersREADME.md]).
+For more details about available controllers, see [FaultyControllers.md](FaultyControllers.md).
 
 
 ## Hello World
@@ -116,7 +116,7 @@ Beyond Mininet's and Containernet's features, Faultynet allows you to
 Faultynets documentation is contained in two files: [FaultControllersREADME](FaultyControllers.md) contains details about
 different types of available fault controllers, whereas [Documentation](Faultynet-Documentation.md) contains general information about Faultynet.
 Containernet's documentation can be found in the [GitHub wiki](https://github.com/containernet/containernet/wiki).
-Faultynets additions are also discussed in a [masters thesis](hand-in-version.pdf), which is contained in this repo for ease of access.
+Faultynets additions are also discussed in a [masters thesis](Faultynet-Thesis.pdf), which is contained in this repo for ease of access.
 The documentation for the underlying Mininet project can be found on the [Mininet website](http://mininet.org/).
 
 ### Support
