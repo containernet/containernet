@@ -5,7 +5,7 @@ import atexit
 import uuid
 
 from ast import literal_eval
-from multiprocessing import Pipe, Process
+from multiprocessing import Pipe, get_context
 
 import yaml
 
@@ -48,7 +48,10 @@ class BaseFaultControllerStarter:
             self.logger_active = False
 
 
-        fault_process = Process(target=entrypoint_for_fault_controller, args=(
+        # The fault process must start with fork, the default of Linux before
+        # Python 3.14. Other start methods run the main module of the script
+        # again in the new process, and they need picklable arguments.
+        fault_process = get_context('fork').Process(target=entrypoint_for_fault_controller, args=(
             self.controller_class,
             controller_config, self.recv_pipe_mininet_to_faults,
             self.send_pipe_mininet_to_faults, self.recv_pipe_faults_to_mininet,
