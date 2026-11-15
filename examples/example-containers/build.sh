@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e
 
 docker build -t containernet_example:ubuntu1404 -f Dockerfile.ubuntu1404 .
 docker build -t containernet_example:ubuntu1604 -f Dockerfile.ubuntu1604 .
