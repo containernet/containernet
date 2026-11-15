@@ -126,7 +126,7 @@ head python train.py [options]
 
 The available options for the script are:
 
-- `--num-workers` or `-n`: Sets the number of workers for training (default: 3).
+- `--num-workers` or `-n`: Sets the number of workers for training (default: 3). One worker is the parameter server, so the minimum is 2.
 - `--epochs`: Set the number of epochs for training (default: 3).
 - `--lr`: Set the learning rate (default: 0.01).
 - `--batch-size`: Set the batch size for training (default: 64).
