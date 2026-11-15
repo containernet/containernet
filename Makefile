@@ -69,7 +69,7 @@ develop: $(MNEXEC)
 # 	Perhaps we should link these as well
 	install $(MNEXEC) $(BINDIR)
 	$(PYTHON) -m pip uninstall -y mininet || true
-	$(PYTHON) -m pip install -e . --no-binary :all:
+	$(PYTHON) -m pip install -e .
 #	The man page of mn needs the packages that pip installs
 	$(MAKE) man
 	install $(MANPAGES) $(MANDIR)
