@@ -119,8 +119,8 @@ adding the `--all` flag to the executed `nsenter` command.
 #### persistent
 Applies the fault to the given link, with a probability of 100%.
 #### random
-Applies the fault with a probability of `100-fault_pattern_args[0]` percent
-to the indicated traffic.
+Applies the fault with a probability of `fault_pattern_args[0]` percent
+to the indicated traffic. This does not hold for `link_fault:reorder`: tc-netem reorders only together with a delay, this type gives none, and tc refuses the fault.
 
 Only available for link_faults.
 #### burst
