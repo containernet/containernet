@@ -54,7 +54,7 @@ Finally, install Containernet inside a virtual env. Installing Containernet as r
 python3 -m venv venv
 source venv/bin/activate
 # If you want to install containernet in "edit" mode
-pip install -e . --no-binary :all:
+pip install -e .
 # If you want to install containernet in "normal" mode
 pip install .
 ```
