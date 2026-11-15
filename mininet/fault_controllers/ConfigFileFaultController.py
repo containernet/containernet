@@ -21,7 +21,19 @@ class ConfigFileFaultController(BaseFaultController):
         for i in self.faults:
             fault_coroutines.append(i.go())
         log.debug("All faults scheduled.\n")
-        await asyncio.gather(*fault_coroutines)
+        faults = asyncio.gather(*fault_coroutines)
+        # net.stop() sends the shutdown message, which ends the listener. Then the faults that still run stop
+        # at once, and no longer keep the script from its end.
+        await asyncio.wait([faults, self.pipe_listener_task], return_when=asyncio.FIRST_COMPLETED)
+        if faults.done():
+            # An error of a fault ends the controller, as before
+            faults.result()
+        else:
+            faults.cancel()
+            await asyncio.wait([faults])
+            # Take the CancelledError of the gather, so that asyncio does not print it as never retrieved
+            if not faults.cancelled():
+                faults.exception()
         # All faults have finished injecting, so send the "done" message
         await self.deactivate_and_send_done_message()
 
