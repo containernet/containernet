@@ -11,6 +11,9 @@ from training_scripts.data import get_classes_and_shape
 
 parser = argparser.get_argparser()
 args, _ = parser.parse_known_args()
+# One worker is the parameter server. Training needs at least one more.
+if args.num_workers < 2:
+    parser.error("--num-workers must be at least 2")
 
 ray.init(runtime_env={"working_dir": "."})
 # get model
