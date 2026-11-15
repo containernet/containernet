@@ -105,10 +105,8 @@ def add_NAT_route(hosts, nat):
         host.setDefaultRoute(f'dev {host.defaultIntf()} via {nat.IP()}')
 
 def start_ray(head, workers, head_ip):
-    head.cmd("bash ./utils/edit_hosts")
     head.cmd(f"ray start --head --node-ip-address {head_ip} --disable-usage-stats --dashboard-host=0.0.0.0")
     for worker in workers:
-        worker.cmd("bash ./utils/edit_hosts")
         worker.cmd(f"ray start --address {head_ip}:6379 --disable-usage-stats")
 
 
