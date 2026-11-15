@@ -7,6 +7,7 @@ a basic logging setup
 import asyncio
 import pathlib
 import sys
+import time
 
 from mininet import log
 from mininet.log import lg
@@ -14,7 +15,7 @@ from mininet.net import Mininet
 from mininet.node import OVSKernelSwitch, Controller, CPULimitedHost
 from mininet.link import Link
 from mininet.topo import Topo
-from mininet.util import custom
+from mininet.util import custom, waitListening
 
 flush = sys.stdout.flush
 class SimpleStarTopo(Topo):
@@ -35,15 +36,20 @@ class SimpleStarTopo(Topo):
 
 
 async def run_test_traffic(net: Mininet):
+    # The faults start at the end of net.start(). The loss fault of the .yml
+    # file starts 15 s later and ends after 15 s more.
+    start = time.monotonic()
     h1 = net.hosts[0]
     h2 = net.hosts[1]
     listener_ip = h2.IP()
 
     log.setLogLevel('debug')
-    log.info("Starting iperf3 listener\n")
-    h2.popen('iperf3 -s')
+    log.info("Starting iperf listener\n")
+    # The install of Containernet installs iperf, but not iperf3
+    iperf_server = h2.popen('iperf -s')
+    waitListening(client=h1, server=h2, port=5001)
     log.info("Done\n")
-    iperf_command = f"iperf3 -c {listener_ip} -t 10"
+    iperf_command = f"iperf -c {listener_ip} -t 10"
     # iperf_command = f"ping -c 10 {listener_ip} "
 
     log.debug("Debug output activated\n")
@@ -53,18 +59,19 @@ async def run_test_traffic(net: Mininet):
     log.info("Done\n")
     # await asyncio.sleep(10)
 
-    for i in range(15):
-        await asyncio.sleep(1)
+    await asyncio.sleep(start + 16 - time.monotonic())
     log.info("starting during iperf\n")
     h1.cmd(iperf_command + " &> during_run")
     log.info("Done\n")
     # await asyncio.sleep(10)
 
-    await asyncio.sleep(5)
+    await asyncio.sleep(start + 31 - time.monotonic())
     log.info("starting after iperf\n")
     h1.cmd(iperf_command + " &> after_run")
     # await asyncio.sleep(10)
     log.info("Done\n")
+    iperf_server.terminate()
+    iperf_server.wait()
     await asyncio.sleep(10)
     log.info("Waiting for fault engine to shut down\n")
 
