@@ -55,6 +55,10 @@ faults:
 ```
 Create a net with a node and a switch, and reference the yml config file:
 ```python
+from mininet.cli import CLI
+from mininet.net import Mininet
+from mininet.topo import Topo
+
 class SimplestTopo(Topo):
     # pylint: disable=arguments-differ
     def build(self):
@@ -64,8 +68,12 @@ class SimplestTopo(Topo):
 fault_filepath = "path/to/file.yml"
 net = Mininet(topo=SimplestTopo(), waitConnected=True, faultFilepath=fault_filepath)
 net.start()
+CLI(net)
+net.stop()
 ```
+Run the script with `sudo env PATH=$PATH python3 <script>`.
 You now have a net with 50% packet loss for the traffic between host h1 and switch s1.
+The loss lasts 20 seconds, the default `injection_time`. Then the fault controller removes it.
 ## Overview
 ### Features
 Beyond Mininet's and Containernet's features, Faultynet allows you to
