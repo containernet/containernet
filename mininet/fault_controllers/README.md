@@ -96,7 +96,7 @@ Beyond Mininet's and Containernet's features, Faultynet allows you to
   - Modifying this is straightforward, but be aware
 - FaultyNet currently has no protections against outside tampering on interfaces
   - Most notably, setting tcpdump to listen on an interface will delete nc filters, which disables the redirection fault
-- The minimum burst size and degradation step length for cpu stressing is 1 second
+- The minimum burst size and degradation step length for cpu stressing is 1 second. Faultynet cuts longer values to whole seconds
 
 ### Planned Features
 - Remove limitations, to allow faults on limited links, multiple faults per interface, and within docker containers
