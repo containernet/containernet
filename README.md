@@ -58,6 +58,8 @@ source venv/bin/activate
 pip install -e .
 # If you want to install containernet in "normal" mode
 pip install .
+# If you want the man page of mn
+sudo env PATH=$PATH make install-manpages
 ```
 
 After the installation finishes, you should be able to [get started](#get-started).
