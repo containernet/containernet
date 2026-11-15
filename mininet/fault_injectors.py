@@ -701,6 +701,7 @@ class NodeInjector:
         self.fault_args = fault_args
         self.fault_pattern = fault_pattern
         self.fault_pattern_args = fault_pattern_args
+        self.sessions = []  # Session ids of the commands, see execute_command_for_node()
         if fault_type == "stress_cpu":
             self.cpu_cgroup_name = self._get_cgroup_name(target_process_pid)
             # A node with its own cgroup (CPULimitedHost, Docker host) has its CPU limits there:
@@ -710,7 +711,14 @@ class NodeInjector:
                 self.node_cgroup = self.cpu_cgroup_name
 
     async def go(self):
-        await self.do_injection()
+        try:
+            await self.do_injection()
+        except asyncio.CancelledError:
+            # The fault stops early, for example at net.stop(): end the processes that its commands left
+            # One pkill for up to 1000 sessions: a long burst fault has one session for each burst
+            for i in range(0, len(self.sessions), 1000):
+                run(["pkill", "-KILL", "-s", ",".join(map(str, self.sessions[i:i + 1000]))])
+            raise
 
     def _get_cgroup_name(self, pid):
         # Returns name of the cgroup that the process is running in
@@ -755,7 +763,11 @@ class NodeInjector:
 
 
         time_before = time.time()
-        retcode = run(full_command, shell=True).returncode
+        # In its own session, so that the processes that the command starts in the background (stress-ng with "&",
+        # and the child that "nsenter --pid" forks) can be found and ended when the fault stops early
+        shell = subprocess.Popen(full_command, shell=True, start_new_session=True)
+        self.sessions.append(shell.pid)
+        retcode = shell.wait()
         time_after = time.time()
         if time_after - time_before > 2:
             log.error(

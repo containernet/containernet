@@ -711,8 +711,6 @@ class Mininet( object ):
         h1 = hosts[ 0 ]  # so we can call class method fdToNode
         for host in hosts:
             poller.register( host.stdout )
-        if self.faultFilepath is not None:
-            self.faultControllerStarter.stop()
         while True:
             ready = poller.poll( timeoutms )
             for fd, event in ready:
