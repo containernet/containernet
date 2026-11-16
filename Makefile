@@ -12,8 +12,6 @@ P8IGN = E251,E201,E302,E202,E126,E127,E203,E226,E402,W504,W503,E731
 PREFIX ?= /usr
 BINDIR ?= $(PREFIX)/bin
 MANDIR ?= $(PREFIX)/share/man/man1
-DOCDIRS = doc/html doc/latex
-PDF = doc/latex/refman.pdf
 CC ?= cc
 
 CFLAGS += -Wall -Wextra
@@ -21,7 +19,7 @@ CFLAGS += -Wall -Wextra
 all: codecheck test
 
 clean:
-	rm -rf build dist *.egg-info *.pyc $(MNEXEC) $(MANPAGES) $(DOCDIRS)
+	rm -rf build dist *.egg-info *.pyc $(MNEXEC) $(MANPAGES)
 
 codecheck: $(PYSRC)
 	-echo "Running code check"
@@ -85,12 +83,3 @@ mn.1: $(MN)
 mnexec.1: mnexec
 	help2man -N -n "execution utility for Mininet." \
 	-h "-h" -v "-v" --no-discard-stderr ./$< -o $@
-
-.PHONY: doc
-
-# doxygen does not stop when its input filter fails. Run the filter on each
-# input file first, so that a failure stops make.
-doc: man
-	for f in mininet/*.py; do util/doxify.py $$f > /dev/null || exit 1; done
-	doxygen doc/doxygen.cfg
-	make -C doc/latex
