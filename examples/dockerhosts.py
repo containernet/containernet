@@ -64,7 +64,6 @@ def topology():
     # we have to specify a manual ip when we add a link at runtime
     net.addLink(d4, s1, params1={"ip": "10.0.0.254/8"})
     # other options to do this
-    #d4.defaultIntf().ifconfig("10.0.0.254 up")
     #d4.setIP("10.0.0.254")
 
     # if this ping keeps failing, use some waiting

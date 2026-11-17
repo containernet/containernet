@@ -24,7 +24,7 @@ automatically created for each router interface, as well
 as 'defaultRoute' parameters for the host interfaces.
 
 Additional routes may be added to the router or hosts by
-executing 'ip route' or 'route' commands on the router or hosts.
+executing 'ip route' commands on the router or hosts.
 """
 
 
@@ -85,7 +85,7 @@ def run():
                    waitConnected=True )  # controller is used by s1-s3
     net.start()
     info( '*** Routing Table on Router:\n' )
-    info( net[ 'r0' ].cmd( 'route' ) )
+    info( net[ 'r0' ].cmd( 'ip route' ) )
     CLI( net )
     net.stop()
 

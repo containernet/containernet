@@ -12,7 +12,7 @@ class testMultiTest( unittest.TestCase ):
     prompt = 'containernet>'
 
     def testMultiTest( self ):
-        "Verify pingall (0% dropped) and hX-eth0 interface for each host (ifconfig)"
+        "Verify pingall (0% dropped) and hX-eth0 interface for each host (ip)"
         p = pexpect.spawn( 'python -m mininet.examples.multitest' )
         p.expect( r'(\d+)% dropped' )
         dropped = int( p.match.group( 1 ) )

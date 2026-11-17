@@ -69,7 +69,7 @@ def bwtest( cpuLimits, period_us=100000, seconds=10 ):
             popen = server.popen( 'iperf -yc -s -p 5001' )
             waitListening( client, server, 5001 )
             client.cmd( 'iperf -yc -t %s -c %s' % ( seconds, server.IP() ) )
-            # ignore empty result from waitListening/telnet,
+            # ignore empty result from waitListening,
             # which only iperf < 2.0.14 reports
             bps = 0
             while not bps:

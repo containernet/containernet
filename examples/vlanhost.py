@@ -39,12 +39,13 @@ class VLANHost( Host ):
 
         intf = self.defaultIntf()
         # remove IP from default, "physical" interface
-        self.cmd( 'ifconfig %s inet 0' % intf )
+        self.cmd( 'ip -4 address flush dev %s' % intf )
         # create VLAN interface
         self.cmd( 'ip link add link %s name %s.%d type vlan id %d' %
                   ( intf, intf, vlan, vlan ) )
         # assign the host's IP to the VLAN interface
-        self.cmd( 'ifconfig %s.%d inet %s' % ( intf, vlan, params['ip'] ) )
+        self.cmd( 'ip address add %s dev %s.%d' % ( params['ip'], intf, vlan ) )
+        self.cmd( 'ip link set %s.%d up' % ( intf, vlan ) )
         # update the intf name and host's intf map
         newName = '%s.%d' % ( intf, vlan )
         # update the (Mininet) interface to refer to VLAN interface name

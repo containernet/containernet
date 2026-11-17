@@ -25,19 +25,19 @@ class testMultiLink( unittest.TestCase ):
             intfList += [ intf for intf in
                           hostToIntf.split()[1].split(',') ]
 
-        # get interfaces from system by running ifconfig on every host
+        # get interfaces from system by running ip on every host
         sysIntfList = []
         opts = [ r'h(\d)-eth(\d)', self.prompt ]
         p.expect( self.prompt )
 
-        p.sendline( 'h1 ifconfig' )
+        p.sendline( 'h1 ip -br link' )
         while True:
             p.expect( opts )
             if p.after == self.prompt:
                 break
             sysIntfList.append( p.after )
 
-        p.sendline( 'h2 ifconfig' )
+        p.sendline( 'h2 ip -br link' )
         while True:
             p.expect( opts )
             if p.after == self.prompt:
