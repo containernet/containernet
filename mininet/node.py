@@ -1120,9 +1120,10 @@ class Docker ( Host ):
         :return:
         """
 
-        self.resources.update(kwargs)
-        # filter out None values to avoid errors
-        resources_filtered = {res: self.resources[res] for res in self.resources if self.resources[res] is not None}
+        # docker-py does not send a value that is None or 0, so do not
+        # record or send such a value
+        self.resources.update({res: val for res, val in kwargs.items() if val})
+        resources_filtered = {res: self.resources[res] for res in self.resources if self.resources[res]}
         # No limit: no update call
         if resources_filtered:
             info("{1}: update resources {0}\n".format(resources_filtered, self.name))

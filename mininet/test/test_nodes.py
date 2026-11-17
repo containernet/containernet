@@ -6,8 +6,10 @@
 import unittest
 
 from mininet.clean import cleanup
-from mininet.net import Mininet
+from mininet.net import Containernet, Mininet
 from mininet.node import CPULimitedHost
+
+IMAGE = 'containernet_example:debian13'
 
 
 class testNodes( unittest.TestCase ):
@@ -27,6 +29,18 @@ class testNodes( unittest.TestCase ):
         finally:
             net.stop()
         self.assertIn( "sched='rt'", str( e.exception ) )
+
+    def testDockerZeroLimit( self ):
+        "A limit of 0 keeps the limit that the container has"
+        net = Containernet( controller=None )
+        d1 = net.addDocker( 'd1', dimage=IMAGE, cpu_shares=512 )
+        try:
+            d1.update_resources( cpu_shares=0 )
+            config = d1.dcli.inspect_container( d1.dc )[ 'HostConfig' ]
+        finally:
+            net.stop()
+        self.assertEqual( ( d1.resources[ 'cpu_shares' ],
+                            config[ 'CpuShares' ] ), ( 512, 512 ) )
 
 
 if __name__ == '__main__':
