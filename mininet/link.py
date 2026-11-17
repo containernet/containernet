@@ -51,7 +51,7 @@ class Intf( object ):
         self.ip, self.prefixLen = None, None
 
         # if interface is lo, we know the ip is 127.0.0.1.
-        # This saves an ifconfig command per node
+        # This saves an ip command per node
         if self.name == 'lo':
             self.ip = '127.0.0.1'
             self.prefixLen = 8
@@ -70,10 +70,27 @@ class Intf( object ):
         "Run a command in our owning node"
         return self.node.cmd( *args, **kwargs )
 
-    def ifconfig( self, *args ):
-        "Configure ourselves using ifconfig"
-        output, err, exit_code = self.node.pexec(['ifconfig', self.name] + list(args))
+    def ipLink( self, *args ):
+        "Set our link state or MAC address with ip link set"
+        output, err, exit_code = self.node.pexec(
+            [ 'ip', 'link', 'set', self.name ] + list( args ) )
         return output.strip() if exit_code == 0 else err.strip()
+
+    def ifconfig( self, *args ):
+        """Old Mininet name. Set up or down with ip link set, else run the
+           ifconfig program with args and return its output"""
+        if args in ( ( 'up', ), ( 'down', ) ):
+            return self.ipLink( *args )
+        return self.node.cmd( 'ifconfig', self.name, *args )
+
+    def ipAddr( self ):
+        "Return the output of ip address show for our interface"
+        # use pexec instead of node.cmd so that we dont read
+        # backgrounded output from the cli.
+        output, _err, _exitCode = self.node.pexec(
+            [ 'ip', 'address', 'show', 'dev', self.name ] )
+        # ip on a terminal (docker exec -t) can print color codes
+        return re.sub( r'\x1b\[[0-9;]*m', '', output )
 
     def setIP( self, ipstr, prefixLen=None, overwrite=True ):
         """Set our IP address"""
@@ -81,7 +98,6 @@ class Intf( object ):
         # mechanism and/or the way we specify IP addresses
 
         # remove all old adresses (to remove side effects)
-        # this is needed after the swtich from "ifconfig" to "ip"
         if overwrite:
             self.cmd("ip", "address", "flush", "dev", self.name)
         # add the new address
@@ -99,39 +115,33 @@ class Intf( object ):
         """Set the MAC address for an interface.
            macstr: MAC address as string"""
         self.mac = macstr
-        return ( self.ifconfig( 'down' ) +
-                 self.ifconfig( 'hw', 'ether', macstr ) +
-                 self.ifconfig( 'up' ) )
+        return ( self.ipLink( 'down' ) +
+                 self.ipLink( 'address', macstr ) +
+                 self.ipLink( 'up' ) )
 
-    _ipMatchRegex = re.compile( r'\d+\.\d+\.\d+\.\d+' )
-    _macMatchRegex = re.compile( r'..:..:..:..:..:..' )
+    _ipMatchRegex = re.compile( r'inet (\d+\.\d+\.\d+\.\d+)' )
+    _macMatchRegex = re.compile( r'link/\S+ (..:..:..:..:..:..)' )
 
     def updateIP( self ):
-        "Return updated IP address based on ifconfig"
-        # use pexec instead of node.cmd so that we dont read
-        # backgrounded output from the cli.
-        ifconfig, _err, _exitCode = self.node.pexec(
-            'ifconfig %s' % self.name )
-        ips = self._ipMatchRegex.findall( ifconfig )
+        "Return updated IP address based on ip address show"
+        ips = self._ipMatchRegex.findall( self.ipAddr() )
         self.ip = ips[ 0 ] if ips else None
         return self.ip
 
     def updateMAC( self ):
-        "Return updated MAC address based on ifconfig"
-        ifconfig = self.ifconfig()
-        macs = self._macMatchRegex.findall( ifconfig )
+        "Return updated MAC address based on ip address show"
+        macs = self._macMatchRegex.findall( self.ipAddr() )
         self.mac = macs[ 0 ] if macs else None
         return self.mac
 
     # Instead of updating ip and mac separately,
-    # use one ifconfig call to do it simultaneously.
-    # This saves an ifconfig command, which improves performance.
+    # use one ip call to do it simultaneously.
 
     def updateAddr( self ):
-        "Return IP address and MAC address based on ifconfig."
-        ifconfig = self.ifconfig()
-        ips = self._ipMatchRegex.findall( ifconfig )
-        macs = self._macMatchRegex.findall( ifconfig )
+        "Return IP address and MAC address based on ip address show."
+        out = self.ipAddr()
+        ips = self._ipMatchRegex.findall( out )
+        macs = self._macMatchRegex.findall( out )
         self.ip = ips[ 0 ] if ips else None
         self.mac = macs[ 0 ] if macs else None
         return self.ip, self.mac
@@ -147,26 +157,25 @@ class Intf( object ):
     def isUp( self, setUp=False ):
         "Return whether interface is up"
         if setUp:
-            cmdOutput = self.ifconfig( 'up' )
-            # no output / command output indicates success
-            if (len(cmdOutput) > 0
-                    and "ifconfig" not in cmdOutput):
+            cmdOutput = self.ipLink( 'up' )
+            # no output indicates success
+            if cmdOutput:
                 error( "Error setting %s up: %s " % ( self.name, cmdOutput ) )
                 return False
             else:
                 return True
         else:
-            return "UP" in self.ifconfig()
+            return "UP" in self.ipAddr()
 
     def rename( self, newname ):
         "Rename interface"
         if self.node and self.name in self.node.nameToIntf:
             # rename intf in node's nameToIntf
             self.node.nameToIntf[newname] = self.node.nameToIntf.pop(self.name)
-        self.ifconfig( 'down' )
+        self.ipLink( 'down' )
         result = self.cmd( 'ip link set', self.name, 'name', newname )
         self.name = newname
-        self.ifconfig( 'up' )
+        self.ipLink( 'up' )
         return result
 
     # The reason why we configure things in this way is so
@@ -194,12 +203,11 @@ class Intf( object ):
         results[ name ] = result
         return result
 
-    def config( self, mac=None, ip=None, ifconfig=None,
+    def config( self, mac=None, ip=None,
                 up=True, **_params ):
         """Configure Node according to (optional) parameters:
            mac: MAC address
            ip: IP address
-           ifconfig: arbitrary interface configuration
            Subclasses should override this method and call
            the parent class's config(**params)"""
         # If we were overriding this method, we would call
@@ -209,7 +217,6 @@ class Intf( object ):
         self.setParam( r, 'setMAC', mac=mac )
         self.setParam( r, 'setIP', ip=ip )
         self.setParam( r, 'isUp', up=up )
-        self.setParam( r, 'ifconfig', ifconfig=ifconfig )
         return r
 
     def delete( self ):
@@ -536,13 +543,17 @@ class Link( object ):
 class OVSIntf( Intf ):
     "Patch interface on an OVSSwitch"
 
-    def ifconfig( self, *args ):
+    def ipLink( self, *args ):
         cmd = ' '.join( args )
         if cmd == 'up':
             # OVSIntf is always up
             return
         else:
-            raise Exception( 'OVSIntf cannot do ifconfig ' + cmd )
+            raise Exception( 'OVSIntf cannot do ip link set ' + cmd )
+
+    def ifconfig( self, *args ):
+        "Old Mininet name. OVSIntf is always up: accept only up"
+        return self.ipLink( *args )
 
 
 class OVSLink( Link ):

@@ -18,7 +18,7 @@ A virtual console (pipes to a shell)
 A virtual interfaces (half of a veth pair)
 A parent shell (and possibly some child processes) in a namespace
 
-Hosts have a network interface which is configured via ifconfig/ip
+Hosts have a network interface which is configured via ip
 link/etc.
 
 The switches are Open vSwitch bridges (openvswitch.org) or Linux
@@ -728,7 +728,7 @@ class Mininet( object ):
                 if received > sent:
                     error( '*** Error: received too many packets' )
                     error( '%s' % result )
-                    node.cmdPrint( 'route' )
+                    node.cmdPrint( 'ip route' )
                     exit( 1 )
                 lost += sent - received
                 output( ( '%s ' % manualdestip ) if received else 'X ' )
@@ -748,7 +748,7 @@ class Mininet( object ):
                         if received > sent:
                             error( '*** Error: received too many packets' )
                             error( '%s' % result )
-                            node.cmdPrint( 'route' )
+                            node.cmdPrint( 'ip route' )
                             exit( 1 )
                         lost += sent - received
                         output( ( '%s ' % dest.name ) if received else 'X ' )
@@ -1002,10 +1002,10 @@ class Mininet( object ):
             if len( connections ) == 0:
                 error( 'src and dst not connected: %s %s\n' % ( src, dst) )
             for srcIntf, dstIntf in connections:
-                result = srcIntf.ifconfig( status )
+                result = srcIntf.ipLink( status )
                 if result:
                     error( 'link src status change failed: %s\n' % result )
-                result = dstIntf.ifconfig( status )
+                result = dstIntf.ipLink( status )
                 if result:
                     error( 'link dst status change failed: %s\n' % result )
 

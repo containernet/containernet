@@ -544,14 +544,20 @@ class Node( object ):
         """Add an ARP entry.
            ip: IP address as string
            mac: MAC address as string"""
-        result = self.cmd( 'arp', '-s', ip, mac )
-        return result
+        # ip neigh needs the interface: take the one of the route to ip
+        # ip in the shell of a node can print color codes
+        route = re.sub( r'\x1b\[[0-9;]*m', '', self.cmd( 'ip route get', ip ) )
+        dev = re.search( r' dev (\S+)', route )
+        if not dev:
+            return route
+        return self.cmd( 'ip neigh replace', ip, 'lladdr', mac,
+                         'nud permanent dev', dev.group( 1 ) )
 
     def setHostRoute( self, ip, intf ):
         """Add route to host.
            ip: IP address as dotted decimal
            intf: string, interface name"""
-        return self.cmd( 'route add -host', ip, 'dev', intf )
+        return self.cmd( 'ip route add', ip, 'dev', intf )
 
     def setDefaultRoute( self, intf=None ):
         """Set the default route to go through intf.
@@ -624,7 +630,6 @@ class Node( object ):
         """Configure Node according to (optional) parameters:
            mac: MAC address for default interface
            ip: IP address for default interface
-           ifconfig: arbitrary interface configuration
            Subclasses should override this method and call
            the parent class's config(**params)"""
         # If we were overriding this method, we would call
@@ -635,7 +640,7 @@ class Node( object ):
         self.setParam( r, 'setIP', ip=ip )
         self.setParam( r, 'setDefaultRoute', defaultRoute=defaultRoute )
         # This should be examined
-        self.cmd( 'ifconfig lo ' + lo )
+        self.cmd( 'ip link set lo ' + lo )
         return r
 
     def configDefault( self, **moreParams ):
@@ -687,7 +692,7 @@ class Node( object ):
     @classmethod
     def setup( cls ):
         "Make sure our class dependencies are available"
-        pathCheck( 'mnexec', 'ifconfig', moduleName='Mininet')
+        pathCheck( 'mnexec', 'ip', moduleName='Mininet')
 
 
 class Host( Node ):
@@ -1635,7 +1640,7 @@ class OVSSwitch( Switch ):
     def attach( self, intf ):
         "Connect a data port"
         self.vsctl( 'add-port', self.deployed_name, intf )
-        self.cmd( 'ifconfig', intf, 'up' )
+        self.cmd( 'ip link set', intf, 'up' )
         self.TCReapply( intf )
 
     def detach( self, intf ):
