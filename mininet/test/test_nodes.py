@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -15,8 +16,11 @@ from unittest import mock
 import docker
 from mininet.clean import cleanup
 from mininet.net import Containernet, Mininet
-from mininet.node import CPULimitedHost, Docker, OVSSwitch
+from mininet.node import ( CPULimitedHost, Controller, Docker, OVSSwitch,
+                           RemoteController )
 from mininet.nodelib import LinuxBridge
+from mininet.topo import LinearTopo
+from mininet.util import errRun
 
 IMAGE = 'containernet_example:debian13'
 
@@ -119,6 +123,42 @@ class testNodes( unittest.TestCase ):
             net.stop()
         self.assertEqual( [ o for o in outs if 'ovs-vsctl:' in ( o or '' ) ],
                           [] )
+
+    def testConnectedAtOnce( self ):
+        """waitConnected() returns as soon as ovs-vswitchd has the TCP
+           connections to the controller, and a ping works at once"""
+        waits = []
+        for _ in range( 3 ):
+            net = Mininet( topo=LinearTopo( 2 ), controller=Controller )
+            net.start()
+            for _ in range( 100 ):
+                conns = errRun( 'ss -Htnp state established '
+                                'dst 127.0.0.1:6653' )[ 0 ]
+                if conns.count( '"ovs-vswitchd"' ) == 2:
+                    break
+                time.sleep( .1 )
+            start = time.monotonic()
+            connected = net.waitConnected( timeout=10 )
+            waits.append( time.monotonic() - start )
+            loss = net.pingAll()
+            net.stop()
+            self.assertTrue( connected )
+            self.assertEqual( loss, 0 )
+        # is_connected of ovs-vswitchd can be up to 5 s old
+        self.assertLess( max( waits ), 1, waits )
+
+    def testWaitConnectedTimeout( self ):
+        "waitConnected() without a controller is False after its timeout"
+        net = Mininet( topo=LinearTopo( 2 ), controller=lambda name:
+                       RemoteController( name, ip='127.0.0.1', port=6699 ) )
+        net.start()
+        start = time.monotonic()
+        connected = net.waitConnected( timeout=1 )
+        wait = time.monotonic() - start
+        net.stop()
+        self.assertFalse( connected )
+        self.assertGreaterEqual( wait, 1 )
+        self.assertLess( wait, 5 )
 
     def testLinuxBridgePrioZero( self ):
         "prio=0 gives the bridge priority 0"

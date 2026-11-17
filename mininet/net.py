@@ -80,7 +80,7 @@ import shlex
 import ipaddress
 
 from sys import exit  # pylint: disable=redefined-builtin
-from time import sleep
+from time import sleep, monotonic
 from itertools import chain, groupby
 from math import ceil
 
@@ -168,13 +168,13 @@ class Mininet:
         if topo and build:
             self.build()
 
-    def waitConnected( self, timeout=None, delay=.5 ):
+    def waitConnected( self, timeout=None, delay=.1 ):
         """wait for each switch to connect to a controller
            timeout: time to wait, or None or True to wait indefinitely
            delay: seconds to sleep per iteration
            returns: True if all switches are connected"""
         info( '*** Waiting for switches to connect\n' )
-        time = 0.0
+        start = monotonic()
         remaining = list( self.switches )
         # False: 0s timeout; None: wait forever (preserve 2.2 behavior)
         if isinstance( timeout, bool ):
@@ -187,11 +187,10 @@ class Mininet:
             if not remaining:
                 info( '\n' )
                 return True
-            if timeout is not None and time >= timeout:
+            if timeout is not None and monotonic() - start >= timeout:
                 break
             sleep( delay )
-            time += delay
-        warn( 'Timed out after %d seconds\n' % time )
+        warn( 'Timed out after %d seconds\n' % ( monotonic() - start ) )
         for switch in remaining:
             if not switch.connected():
                 warn( 'Warning: %s is not connected to a controller\n'

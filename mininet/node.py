@@ -1582,10 +1582,30 @@ class OVSSwitch( Switch ):
     def connected( self ):
         "Are we connected to at least one of our controllers?"
         for uuid in self.controllerUUIDs():
-            if 'true' in self.vsctl( '-- get Controller',
-                                     uuid, 'is_connected' ):
+            status = self.vsctl( '-- get Controller', uuid,
+                                 'is_connected', 'target' )
+            if 'true' in status or self.openflowUp( status ):
                 return True
         return self.failMode == 'standalone'
+
+    @staticmethod
+    def openflowUp( status ):
+        """Has ovs-vswitchd an OpenFlow connection to each controller with
+           the tcp: or ssl: target of status? ovs-vswitchd writes
+           is_connected only each stats-update-interval, at least 5 s.
+           ss shows the live state: a connection is up when ovs-vswitchd
+           has read the hello of the controller (an empty Recv-Q and
+           bytes_received)."""
+        target = re.search( r'"((?:tcp|ssl):(.+))"', status )
+        if not target:
+            return False
+        rows = quietRun( 'ovs-vsctl --bare --columns=target list Controller'
+                         ).split().count( target.group( 1 ) )
+        conns = re.findall( r'^0\s[^\n]*"ovs-vswitchd"[^\n]*\n'
+                            r'[^\n]*bytes_received:[1-9]',
+                            quietRun( 'ss -Htnpi state established dst ' +
+                                      target.group( 2 ) ), re.M )
+        return 0 < rows <= len( conns )
 
     def intfOpts( self, intf ):
         "Return OVS interface options for intf"
