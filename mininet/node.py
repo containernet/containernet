@@ -749,7 +749,7 @@ class Docker ( Host ):
                      'volumes': [],  # use ["/home/user1/:/mnt/vol2:rw"]
                      'tmpfs': [],  # use ["/home/vol1/:size=3G,uid=1000"]
                      'network_mode': None,
-                     'publish_all_ports': True,
+                     'publish_all_ports': False,
                      'port_bindings': {},
                      'ports': [],
                      'dns': [],

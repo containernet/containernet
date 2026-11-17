@@ -1,5 +1,6 @@
 """Test the image and the container settings of Docker hosts: a failed
-   pull raises, and a host without limits gets no update call."""
+   pull raises, a host without limits gets no update call, and a host
+   publishes no port on the addresses of the host by default."""
 
 import unittest
 from unittest import mock
@@ -40,6 +41,15 @@ class testDockerImage( unittest.TestCase ):
             self.assertEqual( update.call_args_list, [] )
             hc = d1.dcli.inspect_container( d1.dc )[ 'HostConfig' ]
             self.assertEqual( hc[ 'CgroupParent' ], '' )
+        finally:
+            net.stop()
+
+    def testNoPublishedPorts( self ):
+        "An exposed port of a host gets no host port by default"
+        net = Containernet( controller=None )
+        try:
+            d1 = net.addDocker( 'd1', dimage=IMAGE, ports=[ 8080 ] )
+            self.assertFalse( d1.dcli.port( d1.dc, 8080 ) )
         finally:
             net.stop()
 
