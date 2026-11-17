@@ -1,7 +1,8 @@
 """Test the image and the container settings of Docker hosts: a failed
    pull raises, a host without limits gets no update call, a host
-   publishes no port on the addresses of the host by default, and
-   start() runs ENTRYPOINT and CMD of the image as Docker does."""
+   publishes no port on the addresses of the host by default,
+   security_opt reaches the container, and start() runs ENTRYPOINT and
+   CMD of the image as Docker does."""
 
 import io
 import shlex
@@ -73,6 +74,20 @@ class testDockerImage( unittest.TestCase ):
         try:
             d1 = net.addDocker( 'd1', dimage=IMAGE, ports=[ 8080 ] )
             self.assertFalse( d1.dcli.port( d1.dc, 8080 ) )
+        finally:
+            net.stop()
+
+    def testSecurityOpt( self ):
+        "security_opt reaches the host config and the container"
+        net = Containernet( controller=None )
+        try:
+            opts = [ 'apparmor=unconfined', 'no-new-privileges' ]
+            d = net.addDocker( 'd1', dimage=IMAGE, security_opt=opts )
+            hc = d.dcli.inspect_container( d.dc )[ 'HostConfig' ]
+            self.assertEqual( hc[ 'SecurityOpt' ], opts )
+            self.assertEqual(
+                d.cmd( 'grep NoNewPrivs /proc/1/status' ).split(),
+                [ 'NoNewPrivs:', '1' ] )
         finally:
             net.stop()
 
