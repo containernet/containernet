@@ -97,7 +97,10 @@ class Cleanup:
         killprocs( 'mininet:' )
 
         # Containernet should also cleanup pending Docker
-        cmd = "docker rm -f $( docker ps --filter 'label=com.containernet' -a -q)"
+        # Podman waits for the stop timeout before a forced removal kills
+        # a container, Docker kills at once. Nothing to do without one.
+        cmd = ( "c=$( docker ps --filter 'label=com.containernet' -a -q ); "
+                "[ -z \"$c\" ] || { docker stop -t 0 $c; docker rm -f $c; }" )
         call(cmd, shell=True, stdout=open(os.devnull, 'wb'), stderr=open(os.devnull, 'wb'))
 
         # cleanup any remaining iptables rules from external SAPs with NAT.

@@ -880,6 +880,7 @@ class Docker ( Host ):
                 # The names of the API start with "/". Only the exact name,
                 # so that "app" leaves mn.app01 alone.
                 if "/" + cname in container.get("Names", []):
+                    self.dcli.stop(cname, timeout=0)
                     self.dcli.remove_container(container=cname, force=True)
                     break
 
@@ -1044,6 +1045,9 @@ class Docker ( Host ):
         if not self._is_container_running():
             return
         try:
+            # Podman waits for the stop timeout of the container before a
+            # forced removal kills it, Docker kills at once
+            self.dcli.stop(self.dc, timeout=0)
             self.dcli.remove_container(self.dc, force=True, v=True)
         except docker.errors.APIError:
             warn("Warning: API error during container removal.\n")

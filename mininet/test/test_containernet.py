@@ -2,6 +2,7 @@ import pytest
 import unittest
 import os
 import subprocess
+import time
 import docker
 from mininet.net import Containernet
 from mininet.node import Controller
@@ -309,6 +310,21 @@ class testContainernetContainerCommandExecution( simpleTestTopology ):
         self.assertIn('10.0.0.9/8', self.d[0].netCmd('ip addr show d0-eth1'))
         self.stopNet()
 
+    def testStopWithStopTimeout( self ):
+        """
+        A docker stop of the user gives the dcmd the stop timeout of
+        the engine: a dcmd that ends on SIGTERM ends with its own code
+        """
+        self.createNet(nswitches=0, nhosts=0, ndockers=0)
+        d0 = self.net.addDocker(
+            'd0', dimage="containernet_example:debian13",
+            dcmd="bash -c 'trap \"exit 3\" TERM; while :; do sleep 1; done'")
+        self.startNet()
+        cli = self.getDockerCli()
+        cli.stop(d0.did)
+        self.assertEqual(cli.inspect_container(d0.did)['State']['ExitCode'], 3)
+        self.stopNet()
+
     def testCapAddTuple( self ):
         """
         cap_add can be a tuple, and a list of the caller stays as it is
@@ -329,6 +345,19 @@ class testContainernetDynamicTopologies( simpleTestTopology ):
     Tests to check dynamic topology support which allows to add
     and remove containers to/from a running Mininet network instance.
     """
+
+    def testRemoveWithoutStopTimeout( self ):
+        """
+        The removal of a container does not wait for the stop timeout
+        of the engine (10 s)
+        """
+        self.createNet(nswitches=0, nhosts=0, ndockers=1)
+        self.startNet()
+        start = time.monotonic()
+        self.d[0].terminate()
+        took = time.monotonic() - start
+        self.stopNet()
+        self.assertLess(took, 5)
 
     def testSimpleAdd( self ):
         """
