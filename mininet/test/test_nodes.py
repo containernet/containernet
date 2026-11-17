@@ -3,11 +3,12 @@
 """Test nodes and links: the batch startup of Open vSwitch, the Linux
    bridge, the CPU-limited host and the Docker host."""
 
+import re
 import unittest
 
 from mininet.clean import cleanup
 from mininet.net import Containernet, Mininet
-from mininet.node import CPULimitedHost
+from mininet.node import CPULimitedHost, Docker
 
 IMAGE = 'containernet_example:debian13'
 
@@ -41,6 +42,13 @@ class testNodes( unittest.TestCase ):
             net.stop()
         self.assertEqual( ( d1.resources[ 'cpu_shares' ],
                             config[ 'CpuShares' ] ), ( 512, 512 ) )
+
+    def testDockerDocNames( self ):
+        "The update methods that the Docker docstring names exist"
+        names = re.findall( r'\* (\w+)\(\.\.\.\)', Docker.__init__.__doc__ )
+        self.assertTrue( names )
+        for name in names:
+            self.assertTrue( hasattr( Docker, name ), name )
 
 
 if __name__ == '__main__':

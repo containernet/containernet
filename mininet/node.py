@@ -726,8 +726,8 @@ class Docker ( Host ):
         * cgroup_parent: Parent cgroup of the container (default: Docker's)
 
         All resource limits can be updated at runtime! Use:
-        * updateCpuLimits(...)
-        * updateMemoryLimits(...)
+        * updateCpuLimit(...)
+        * updateMemoryLimit(...)
         """
         self.dimage = dimage
         self.dnameprefix = "mn"
