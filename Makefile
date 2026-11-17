@@ -26,8 +26,7 @@ codecheck: $(PYSRC)
 	util/versioncheck.py
 	pyflakes $(PYSRC)
 	pylint --rcfile=.pylint $(PYSRC)
-#	Exclude miniedit from pycodestyle checking for now
-	pycodestyle --repeat --ignore=$(P8IGN) `ls $(PYSRC) | grep -v miniedit.py`
+	pycodestyle --repeat --ignore=$(P8IGN) $(PYSRC)
 
 errcheck: $(PYSRC)
 	-echo "Running check for errors only"

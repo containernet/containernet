@@ -16,12 +16,6 @@ process running in a namespace. Doesn't use OpenFlow.
 This example shows how you can create private directories for each
 node in a Mininet topology.
 
-#### consoles.py:
-
-This example creates a grid of console windows, one for each node,
-and allows interaction with and monitoring of each console, including
-graphical monitoring.
-
 #### controllers.py:
 
 This example creates a network with multiple controllers, by
@@ -70,10 +64,6 @@ by subclassing Topo, and how to run a series of tests on it.
 
 This example shows how to create and configure a router in Mininet
 that uses Linux IP forwarding.
-
-#### miniedit.py:
-
-This example demonstrates creating a network via a graphical editor.
 
 #### mobility.py:
 
