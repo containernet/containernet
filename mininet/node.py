@@ -1487,6 +1487,10 @@ class Switch( Node ):
             self.__class__.__name__, self.name, intfs, self.pid )
 
 
+# The directory of the logs of the switches and controllers. mn -c removes it.
+LOGDIR = '/var/log/mininet'
+
+
 class OVSSwitch( Switch ):
     "Open vSwitch switch. Depends on ovs-vsctl."
 
@@ -1645,6 +1649,8 @@ class OVSSwitch( Switch ):
         if self.stp and self.failMode == 'standalone':
             opts += ' stp_enable=true'
         opts += ' other-config:dp-desc=%s' % self.name
+        # The mark of a bridge of Containernet: mn -c removes only these
+        opts += ' external-ids:containernet=%s' % self.name
         return opts
 
     def start( self, controllers ):
@@ -1825,9 +1831,10 @@ class Controller( Node ):
 
     def start( self ):
         """Start <controller> <args> on controller.
-           Log to /tmp/cN.log"""
+           Log to /var/log/mininet/cN.log"""
         pathCheck( self.command )
-        cout = '/tmp/' + self.name + '.log'
+        cout = LOGDIR + '/' + self.name + '.log'
+        self.cmd( 'mkdir -p ' + LOGDIR )
         if self.cdir is not None:
             self.cmd( 'cd ' + self.cdir )
         self.cmd( self.command + ' ' + self.cargs % self.port +
