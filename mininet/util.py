@@ -10,7 +10,7 @@ from functools import partial
 from os import O_NONBLOCK
 from resource import getrlimit, setrlimit, RLIMIT_NPROC, RLIMIT_NOFILE
 from select import poll, POLLIN, POLLHUP
-from subprocess import run, check_call, Popen, PIPE, STDOUT
+from subprocess import Popen, PIPE, STDOUT
 from sys import exit  # pylint: disable=redefined-builtin
 from time import sleep
 
@@ -77,44 +77,8 @@ except ImportError:
 
 # Command execution support
 
-def run( cmd ):
-    """Simple interface to subprocess.run()
-       cmd: list of command params"""
-    return run( cmd.split( ' ' ) )
-
-def checkRun( cmd ):
-    """Simple interface to subprocess.check_call()
-       cmd: list of command params"""
-    return check_call( cmd.split( ' ' ) )
-
 # pylint doesn't understand explicit type checking
 # pylint: disable=maybe-no-member
-
-def oldQuietRun( *cmd ):
-    """Run a command, routing stderr to stdout, and return the output.
-       cmd: list of command params"""
-    if len( cmd ) == 1:
-        cmd = cmd[ 0 ]
-        if isinstance( cmd, BaseString ):
-            cmd = cmd.split( ' ' )
-    popen = Popen( cmd, stdout=PIPE, stderr=STDOUT )
-    # We can't use Popen.communicate() because it uses
-    # select(), which can't handle
-    # high file descriptor numbers! poll() can, however.
-    out = ''
-    readable = poll()
-    readable.register( popen.stdout )
-    while True:
-        while readable.poll():
-            data = popen.stdout.read( 1024 )
-            if len( data ) == 0:
-                break
-            out += data
-        popen.poll()
-        if popen.returncode is not None:
-            break
-    return out
-
 
 # This is a bit complicated, but it enables us to
 # monitor command output as it is happening
