@@ -19,7 +19,7 @@ class LinuxBridge( Switch ):
         """stp: use spanning tree protocol? (default False)
            prio: optional explicit bridge priority for STP"""
         self.stp = stp
-        if prio:
+        if prio is not None:
             self.prio = prio
         else:
             self.prio = LinuxBridge.nextPrio

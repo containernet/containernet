@@ -16,6 +16,7 @@ import docker
 from mininet.clean import cleanup
 from mininet.net import Containernet, Mininet
 from mininet.node import CPULimitedHost, Docker, OVSSwitch
+from mininet.nodelib import LinuxBridge
 
 IMAGE = 'containernet_example:debian13'
 
@@ -118,6 +119,18 @@ class testNodes( unittest.TestCase ):
             net.stop()
         self.assertEqual( [ o for o in outs if 'ovs-vsctl:' in ( o or '' ) ],
                           [] )
+
+    def testLinuxBridgePrioZero( self ):
+        "prio=0 gives the bridge priority 0"
+        net = Mininet( switch=LinuxBridge, controller=None )
+        net.addSwitch( 's1', stp=True, prio=0 )
+        net.start()
+        try:
+            with open( '/sys/class/net/s1/bridge/priority' ) as f:
+                prio = f.read().strip()
+        finally:
+            net.stop()
+        self.assertEqual( prio, '0' )
 
 
 if __name__ == '__main__':
