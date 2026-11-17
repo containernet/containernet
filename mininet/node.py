@@ -52,7 +52,8 @@ from time import sleep
 from mininet.log import info, error, warn, debug
 from mininet.util import ( quietRun, errRun, errFail, moveIntf, isShellBuiltin,
                            numCores, retry, mountCgroups,
-                           getincrementaldecoder, which )
+                           getincrementaldecoder, which,
+                           canonicalIntfName, IFNAMELEN )
 from mininet.moduledeps import pathCheck
 from mininet.link import Link, Intf, TCIntf, OVSIntf
 
@@ -543,7 +544,7 @@ class Node:
         # at least with Linux kernels before 2.6.33
         for intf in list( self.intfs.values() ):
             # Protect against deleting hardware interfaces
-            if ( self.name in intf.name ) or ( not checkName ):
+            if self.ownsIntfName( intf ) or not checkName:
                 intf.delete()
                 info( '.' )
 
@@ -672,6 +673,11 @@ class Node:
     def intfNames( self ):
         "The names of our interfaces sorted by port number"
         return [ str( i ) for i in self.intfList() ]
+
+    def ownsIntfName( self, intf ):
+        "Does the name of intf hold our name, or is it our default name?"
+        return ( self.name in intf.name or
+                 intf.name == canonicalIntfName( self.name, self.ports[ intf ] ) )
 
     def __repr__( self ):
         "More informative string representation"
@@ -1403,6 +1409,11 @@ class Switch( Node ):
         """dpid: dpid hex string (or None to derive from name, e.g. s1 -> 1)
            opts: additional switch options
            listenPort: port to listen on for dpctl connections"""
+        if len( name ) > IFNAMELEN:
+            # The device of the switch has its name
+            raise Exception( 'switch name %s has more than %d characters, '
+                             'the limit of Linux for a device name'
+                             % ( name, IFNAMELEN ) )
         Node.__init__( self, name, **params )
         self.dpid = self.defaultDpid( dpid )
         self.opts = opts

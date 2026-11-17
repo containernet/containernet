@@ -27,7 +27,7 @@ Link: basic link class for creating veth pairs
 import re
 
 from mininet.log import info, error, debug
-from mininet.util import makeIntfPair
+from mininet.util import canonicalIntfName, makeIntfPair
 
 # Make pylint happy:
 # pylint: disable=too-many-arguments
@@ -505,7 +505,7 @@ class Link:
         "Construct a canonical interface name node-ethN for interface n."
         # Leave this as an instance method for now
         assert self
-        return node.name + '-eth' + repr( n )
+        return canonicalIntfName( node.name, n )
 
     @classmethod
     def makeIntfPair( cls, intfname1, intfname2, addr1=None, addr2=None,

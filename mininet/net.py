@@ -38,6 +38,7 @@ The basic naming scheme is as follows:
     Switch nodes are named s1-sN
     Controller nodes are named c0-cN
     Interfaces are named {nodename}-eth0 .. {nodename}-ethN
+    (a shorter name for a long node name, see canonicalIntfName())
 
 Note: If the network topology is created using mininet.topo, then
 node numbers are unique among hosts and switches (e.g. we have

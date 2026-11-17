@@ -42,7 +42,7 @@ class LinuxBridge( Switch ):
             self.cmd( 'ip link set', self, 'type bridge priority', self.prio,
                       'stp_state 1' )
         for i in self.intfList():
-            if self.name in i.name:
+            if self.ownsIntfName( i ):
                 self.cmd( 'ip link set', i, 'master', self )
         self.cmd( 'ip link set', self, 'up' )
 

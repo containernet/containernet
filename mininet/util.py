@@ -12,6 +12,7 @@ from select import poll, POLLIN, POLLHUP
 from subprocess import Popen, PIPE, STDOUT
 from sys import exit  # pylint: disable=redefined-builtin
 from time import sleep
+from zlib import crc32
 
 from mininet.log import output, info, error, warn, debug
 
@@ -138,7 +139,7 @@ isShellBuiltin.builtIns = None
 # Interface management
 #
 # Interfaces are managed as strings which are simply the
-# interface names, of the form 'nodeN-ethM'.
+# interface names, of the form 'nodeN-ethM' (see canonicalIntfName()).
 #
 # To connect nodes, we create a pair of veth interfaces, and then place them
 # in the pair of nodes that we want to communicate. We then update the node's
@@ -147,6 +148,34 @@ isShellBuiltin.builtIns = None
 # For the kernel datapath, switch interfaces
 # live in the root namespace and thus do not have to be
 # explicitly moved.
+
+# Linux takes interface names of at most 15 characters (IFNAMSIZ - 1)
+IFNAMELEN = 15
+
+# The tag of each node name that is too long for nodeN-ethM
+intfTags = {}
+
+def canonicalIntfName( name, n ):
+    """Return the default name of interface n of the node name: name-ethN.
+       If that has more than IFNAMELEN characters, the first 4 characters
+       of name and a tag of 4 hex digits replace name. The tag is the low
+       16 bits of the CRC-32 of name. If another name of this process has
+       that tag, the CRC-32 of name/1, name/2 ... gives the tag."""
+    suffix = '-eth%d' % n
+    if len( name + suffix ) <= IFNAMELEN:
+        return name + suffix
+    if name not in intfTags:
+        used, key, salt = set( intfTags.values() ), name, 0
+        while True:
+            tag = '%04x' % ( crc32( key.encode() ) & 0xffff )
+            if tag not in used:
+                break
+            salt += 1
+            key = '%s/%d' % ( name, salt )
+        intfTags[ name ] = tag
+    # From port 1000 on, the name keeps only 3 characters
+    keep = min( 4, IFNAMELEN - 4 - len( suffix ) )
+    return name[ :keep ] + intfTags[ name ] + suffix
 
 def makeIntfPair( intf1, intf2, addr1=None, addr2=None, node1=None, node2=None,
                   deleteIntfs=True, runCmd=None ):

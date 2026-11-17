@@ -25,6 +25,7 @@ from mininet.net import Mininet
 from mininet.node import OVSSwitch
 from mininet.topo import LinearTopo
 from mininet.log import info, output, warn, setLogLevel
+from mininet.util import canonicalIntfName
 
 
 class MobilitySwitch( OVSSwitch ):
@@ -66,7 +67,7 @@ class MobilitySwitch( OVSSwitch ):
         "Rename an interface (to its canonical name)"
         intf.ipLink( 'down' )
         if not newname:
-            newname = '%s-eth%d' % ( self.name, self.ports[ intf ] )
+            newname = canonicalIntfName( self.name, self.ports[ intf ] )
         intf.cmd( 'ip link set', intf, 'name', newname )
         del self.nameToIntf[ intf.name ]
         intf.name = newname
