@@ -53,7 +53,7 @@ install-mnexec: $(MNEXEC)
 	install -D $(MNEXEC) $(BINDIR)/$(MNEXEC)
 
 install-manpages: $(MANPAGES)
-	install -D -t $(MANDIR) $(MANPAGES)
+	install -D -m 644 -t $(MANDIR) $(MANPAGES)
 
 mn.1: $(MN)
 #	help2man accepts the traceback of a failed mn as help text. Stop first.
