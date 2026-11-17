@@ -1270,8 +1270,8 @@ class CPULimitedHost( Host ):
         """Return a Popen() object in node's namespace
            args: Popen() args, single list, or string
            kwargs: Popen() keyword args"""
-        # Execute the command in our cgroup.
-        # mnexec -g only knows cgroup v1, so let cgexec do it
+        # Execute the command in our cgroup. cgexec takes each host
+        # name, mnexec -g only names of letters and digits
         mncmd = [ 'cgexec', '-g', 'cpu:/' + self.name,
                   'mnexec', '-da', str( self.pid ) ]
         mncmd = kwargs.pop( 'mncmd', mncmd )

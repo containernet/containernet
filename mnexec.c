@@ -8,7 +8,6 @@
  *  - running in network and mount namespaces
  *  - printing out the pid of a process so we can identify it later
  *  - attaching to a namespace and cgroup
- *  - setting RT scheduling
  *
  * Partially based on public domain setsid(1)
 */
@@ -32,15 +31,14 @@
 void usage(char *name)
 {
     printf("Execution utility for Mininet\n\n"
-           "Usage: %s [-cdnp] [-a pid] [-g group] [-r rtprio] cmd args...\n\n"
+           "Usage: %s [-cdnp] [-a pid] [-g group] cmd args...\n\n"
            "Options:\n"
            "  -c: close all file descriptors except stdin/out/error\n"
            "  -d: detach from tty by calling setsid()\n"
            "  -n: run in new network and mount namespaces\n"
            "  -p: print ^A + pid\n"
            "  -a pid: attach to pid's network and mount namespaces\n"
-           "  -g group: add to cgroup\n"
-           "  -r rtprio: run with SCHED_RR (usually requires -g)\n"
+           "  -g group: add to cgroup v2 group /sys/fs/cgroup/group\n"
            "  -v: print version\n",
            name);
 }
@@ -63,29 +61,20 @@ void validate(char *path)
     }
 }
 
-/* Add our pid to cgroup */
+/* Add our pid to cgroup v2 group */
 void cgroup(char *gname)
 {
     static char path[PATH_MAX];
-    static char *groups[] = {
-        "cpu", "cpuacct", "cpuset", NULL
-    };
-    char **gptr;
-    pid_t pid = getpid();
-    int count = 0;
+    FILE *f;
+    int ok = 0;
     validate(gname);
-    for (gptr = groups; *gptr; gptr++) {
-        FILE *f;
-        snprintf(path, PATH_MAX, "/sys/fs/cgroup/%s/%s/tasks",
-                 *gptr, gname);
-        f = fopen(path, "w");
-        if (f) {
-            count++;
-            fprintf(f, "%d\n", pid);
-            fclose(f);
-        }
+    snprintf(path, PATH_MAX, "/sys/fs/cgroup/%s/cgroup.procs", gname);
+    f = fopen(path, "w");
+    if (f) {
+        fprintf(f, "%d\n", getpid());
+        ok = fclose(f) == 0;
     }
-    if (!count) {
+    if (!ok) {
         fprintf(stderr, "cgroup: could not add to cgroup %s\n",
             gname);
         exit(1);
@@ -101,8 +90,7 @@ int main(int argc, char *argv[])
     int pid;
     char *cwd = get_current_dir_name();
 
-    static struct sched_param sp;
-    while ((c = getopt(argc, argv, "+cdnpa:g:r:vh")) != -1)
+    while ((c = getopt(argc, argv, "+cdnpa:g:vh")) != -1)
         switch(c) {
         case 'c':
             /* close file descriptors except stdin/out/error */
@@ -184,14 +172,6 @@ int main(int argc, char *argv[])
         case 'g':
             /* Attach to cgroup */
             cgroup(optarg);
-            break;
-        case 'r':
-            /* Set RT scheduling priority */
-            sp.sched_priority = atoi(optarg);
-            if (sched_setscheduler(getpid(), SCHED_RR, &sp) < 0) {
-                perror("sched_setscheduler");
-                return 1;
-            }
             break;
         case 'v':
             printf("%s\n", VERSION);
