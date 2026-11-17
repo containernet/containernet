@@ -61,8 +61,7 @@ from time import sleep
 from mininet.log import info, error, warn, debug
 from mininet.util import ( quietRun, errRun, errFail, moveIntf, isShellBuiltin,
                            numCores, retry, mountCgroups, BaseString, decode,
-                           encode, getincrementaldecoder, Python3, which,
-                           versionTuple )
+                           encode, getincrementaldecoder, Python3, which )
 from mininet.moduledeps import moduleDeps, pathCheck, TUN
 from mininet.link import Link, Intf, TCIntf, OVSIntf
 
@@ -1709,9 +1708,6 @@ class OVSSwitch( Switch ):
         "Make sure Open vSwitch is installed and working"
         pathCheck( 'ovs-vsctl',
                    moduleName='Open vSwitch (openvswitch.org)')
-        # This should no longer be needed, and it breaks
-        # with OVS 1.7 which has renamed the kernel module:
-        #  moduleDeps( subtract=OF_KMOD, add=OVS_KMOD )
         out, err, exitcode = errRun( 'ovs-vsctl -t 1 show' )
         if exitcode:
             error( out + err +
@@ -1725,11 +1721,6 @@ class OVSSwitch( Switch ):
             exit( 1 )
         version = quietRun( 'ovs-vsctl --version' )
         cls.OVSVersion = findall( r'\d+\.\d+', version )[ 0 ]
-
-    @classmethod
-    def isOldOVS( cls ):
-        "Is OVS ersion < 1.10?"
-        return versionTuple( cls.OVSVersion ) < ( 1, 10 )
 
     def dpctl( self, *args ):
         "Run ovs-ofctl command"
@@ -1795,16 +1786,12 @@ class OVSSwitch( Switch ):
 
     def intfOpts( self, intf ):
         "Return OVS interface options for intf"
-        opts = ''
-        if not self.isOldOVS():
-            # ofport_request is not supported on old OVS
-            opts += ' ofport_request=%s' % self.ports[ intf ]
-            # Patch ports don't work well with old OVS
-            if isinstance( intf, OVSIntf ):
-                intf1, intf2 = intf.link.intf1, intf.link.intf2
-                peer = intf1 if intf1 != intf else intf2
-                opts += ' type=patch options:peer=%s' % peer
-        return '' if not opts else ' -- set Interface %s' % intf + opts
+        opts = ' ofport_request=%s' % self.ports[ intf ]
+        if isinstance( intf, OVSIntf ):
+            intf1, intf2 = intf.link.intf1, intf.link.intf2
+            peer = intf1 if intf1 != intf else intf2
+            opts += ' type=patch options:peer=%s' % peer
+        return ' -- set Interface %s' % intf + opts
 
     def bridgeOpts( self ):
         "Return OVS bridge options"
@@ -1814,7 +1801,7 @@ class OVSSwitch( Switch ):
             opts += ' other-config:disable-in-band=true'
         if self.datapath == 'user':
             opts += ' datapath_type=netdev'
-        if self.protocols and not self.isOldOVS():
+        if self.protocols:
             opts += ' protocols=%s' % self.protocols
         if self.stp and self.failMode == 'standalone':
             opts += ' stp_enable=true'
@@ -1849,8 +1836,7 @@ class OVSSwitch( Switch ):
         # The new controller records get new UUIDs
         self._uuids = []
         # Try to delete any existing bridges with the same name
-        if not self.isOldOVS():
-            cargs += ' -- --if-exists del-br %s' % self.deployed_name
+        cargs += ' -- --if-exists del-br %s' % self.deployed_name
         # One ovs-vsctl command to rule them all!
         self.vsctl( cargs +
                     ' -- add-br %s' % self.deployed_name +
@@ -1875,9 +1861,6 @@ class OVSSwitch( Switch ):
         info( '...' )
         cmds = 'ovs-vsctl'
         for switch in switches:
-            if switch.isOldOVS():
-                # Ideally we'd optimize this also
-                run( 'ovs-vsctl del-br %s' % switch )
             for cmd in switch.commands:
                 cmd = cmd.strip()
                 # Don't exceed ARG_MAX
@@ -1908,9 +1891,7 @@ class OVSSwitch( Switch ):
     @classmethod
     def batchShutdown( cls, switches, run=errRun ):
         "Shut down a list of OVS switches"
-        delcmd = 'del-br %s'
-        if switches and not switches[ 0 ].isOldOVS():
-            delcmd = '--if-exists ' + delcmd
+        delcmd = '--if-exists del-br %s'
         # First, delete them all from ovsdb
         run( 'ovs-vsctl ' +
              ' -- '.join( delcmd % s.deployed_name for s in switches ), shell=True )

@@ -7,11 +7,9 @@ Test for numberedports.py
 import unittest
 from mininet.util import pexpect
 from collections import defaultdict
-from mininet.node import OVSSwitch
 
 class testNumberedports( unittest.TestCase ):
 
-    @unittest.skipIf( OVSSwitch.setup() or OVSSwitch.isOldOVS(), "old version of OVS" )
     def testConsistency( self ):
         """verify consistency between mininet and ovs ports"""
         p = pexpect.spawn( 'python -m mininet.examples.numberedports' )
