@@ -59,9 +59,11 @@
       changed_when: false
       check_mode: false
 
+    # Docker CE conflicts with docker.io and moby-engine. An installed Docker stays.
     - name: Install Docker CE from the Docker apt repository
       when:
         - "'docker-ce' not in ansible_facts['packages']"
+        - "'docker.io' not in ansible_facts['packages']"
         - "'moby-engine' not in ansible_facts['packages']"
       block:
         - name: Download the Docker apt key
