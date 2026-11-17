@@ -73,15 +73,13 @@ class NAT( Node ):
     "NAT: Provides connectivity to external network"
 
     def __init__( self, name, subnet='10.0/8',
-                  localIntf=None, flush=False, **params):
+                  localIntf=None, **params):
         """Start NAT/forwarding between Mininet and external network
-           subnet: Mininet subnet (default 10.0/8)
-           flush: flush iptables before installing NAT rules"""
+           subnet: Mininet subnet (default 10.0/8)"""
         super( NAT, self ).__init__( name, **params )
 
         self.subnet = subnet
         self.localIntf = localIntf
-        self.flush = flush
         self.forwardState = self.cmd( 'sysctl -n net.ipv4.ip_forward' ).strip()
 
     def rules( self ):
@@ -108,15 +106,6 @@ class NAT( Node ):
             self.localIntf = self.defaultIntf()
 
         super( NAT, self).config( **params )
-
-        if self.flush:
-            self.cmd( 'sysctl net.ipv4.ip_forward=0' )
-            self.cmd( 'iptables -F' )
-            self.cmd( 'iptables -t nat -F' )
-            # Create default entries for unmatched traffic
-            self.cmd( 'iptables -P INPUT ACCEPT' )
-            self.cmd( 'iptables -P OUTPUT ACCEPT' )
-            self.cmd( 'iptables -P FORWARD DROP' )
 
         # Install NAT rules. config() runs again when build() configures
         # the hosts after configDefault(), so add only the missing rules.
