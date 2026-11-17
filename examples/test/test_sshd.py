@@ -5,7 +5,7 @@ Test for sshd.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 from mininet.clean import sh
 
 class testSSHD( unittest.TestCase ):
@@ -17,7 +17,7 @@ class testSSHD( unittest.TestCase ):
         # Note: this test will fail if "Welcome" is not in the sshd banner
         # and '#'' or '$'' are not in the prompt
         ssh = 'ssh -o StrictHostKeyChecking=no -i /tmp/ssh/test_rsa ' + ip
-        p = pexpect.spawn( ssh, timeout=5 )
+        p = pexpect.spawn( ssh, timeout=5, encoding='utf-8' )
         while True:
             index = p.expect( self.opts )
             if index == 0:
@@ -42,7 +42,7 @@ class testSSHD( unittest.TestCase ):
                 '-o AuthorizedKeysFile=/tmp/ssh/authorized_keys '
                 '-o StrictModes=no -o UseDNS=no -u0' )
         # run example with custom sshd args
-        self.net = pexpect.spawn( cmd )
+        self.net = pexpect.spawn( cmd, encoding='utf-8' )
         self.net.expect( 'containernet>' )
 
     def testSSH( self ):

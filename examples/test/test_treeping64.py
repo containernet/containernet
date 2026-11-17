@@ -5,7 +5,7 @@ Test for treeping64.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 import sys
 
 class testTreePing64( unittest.TestCase ):
@@ -15,7 +15,8 @@ class testTreePing64( unittest.TestCase ):
     @unittest.skipIf( '-quick' in sys.argv, 'long test' )
     def testTreePing64( self ):
         "Run the example and verify ping results"
-        p = pexpect.spawn( 'python -m mininet.examples.treeping64' )
+        p = pexpect.spawn( 'python -m mininet.examples.treeping64',
+                           encoding='utf-8' )
         p.expect( 'Tree network ping results:', timeout=6000 )
         count = 0
         while True:

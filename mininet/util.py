@@ -3,7 +3,6 @@
 import codecs
 import os
 import re
-import sys
 
 from fcntl import fcntl, F_GETFL, F_SETFL
 from functools import partial
@@ -19,60 +18,7 @@ from mininet.log import output, info, error, warn, debug
 # pylint: disable=too-many-arguments
 
 
-# Python 2/3 compatibility
-
-Python3 = sys.version_info[0] == 3
-BaseString = str if Python3 else getattr( str, '__base__' )
-Encoding = 'utf-8' if Python3 else None
-class NullCodec( object ):
-    "Null codec for Python 2"
-    @staticmethod
-    def decode( buf ):
-        "Null decode"
-        return buf
-
-    @staticmethod
-    def encode( buf ):
-        "Null encode"
-        return buf
-
-
-if Python3:
-    def decode( buf ):
-        "Decode buffer for Python 3"
-        return buf.decode( Encoding )
-
-    def encode( buf ):
-        "Encode buffer for Python 3"
-        return buf.encode( Encoding )
-    getincrementaldecoder = codecs.getincrementaldecoder( Encoding )
-else:
-    decode, encode = NullCodec.decode, NullCodec.encode
-
-    def getincrementaldecoder():
-        "Return null codec for Python 2"
-        return NullCodec
-
-try:
-    # pylint: disable=import-error
-    oldpexpect = None
-    import pexpect as oldpexpect
-
-    # pylint: enable=import-error
-    class Pexpect( object ):
-        "Custom pexpect that is compatible with str"
-        @staticmethod
-        def spawn( *args, **kwargs):
-            "pexpect.spawn that is compatible with str"
-            if Python3 and 'encoding' not in kwargs:
-                kwargs.update( encoding='utf-8'  )
-            return oldpexpect.spawn( *args, **kwargs )
-
-        def __getattr__( self, name ):
-            return getattr( oldpexpect, name )
-    pexpect = Pexpect()
-except ImportError:
-    pass
+getincrementaldecoder = codecs.getincrementaldecoder( 'utf-8' )
 
 
 # Command execution support
@@ -100,7 +46,7 @@ def errRun( *cmd, **kwargs ):
     if len( cmd ) == 1:
         cmd = cmd[ 0 ]
     # Allow passing in a list or a string
-    if isinstance( cmd, BaseString ) and not shell:
+    if isinstance( cmd, str ) and not shell:
         cmd = cmd.split( ' ' )
         cmd = [ str( arg ) for arg in cmd ]
     elif isinstance( cmd, list ) and shell:
@@ -653,7 +599,7 @@ def waitListening( client=None, server='127.0.0.1', port=80, timeout=None ):
     runCmd = ( client.cmd if client else
                partial( quietRun, shell=True ) )
     # pylint: disable=maybe-no-member
-    serverIP = server if isinstance( server, BaseString ) else server.IP()
+    serverIP = server if isinstance( server, str ) else server.IP()
     # bash connects through /dev/tcp, in the namespace of the client
     cmd = ( "bash -c 'exec 3<>/dev/tcp/%s/%s' 2>&1 && echo Connected" %
             ( serverIP, port ) )

@@ -13,7 +13,6 @@ from subprocess import Popen, PIPE
 from mininet.topo import SingleSwitchTopo
 from mininet.net import Mininet
 from mininet.log import info, setLogLevel
-from mininet.util import decode
 
 
 def monitorFiles( outfiles, seconds, timeoutms ):
@@ -41,7 +40,7 @@ def monitorFiles( outfiles, seconds, timeoutms ):
                 host = fdToHost[ fd ]
                 # Wait for a line of output
                 line = f.readline().strip()
-                yield host, decode( line )
+                yield host, line.decode()
         else:
             # If we timed out, return nothing
             yield None, ''

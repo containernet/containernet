@@ -5,7 +5,7 @@ Test for emptynet.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 
 class testEmptyNet( unittest.TestCase ):
 
@@ -13,7 +13,8 @@ class testEmptyNet( unittest.TestCase ):
 
     def testEmptyNet( self ):
         "Run simple CLI tests: pingall (verify 0% drop) and iperf (sanity)"
-        p = pexpect.spawn( 'python -m mininet.examples.emptynet' )
+        p = pexpect.spawn( 'python -m mininet.examples.emptynet',
+                           encoding='utf-8' )
         p.expect( self.prompt )
         # pingall test
         p.sendline( 'pingall' )

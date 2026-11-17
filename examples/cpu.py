@@ -31,7 +31,7 @@ rate includes buffering.
 from mininet.net import Mininet
 from mininet.node import CPULimitedHost
 from mininet.topolib import TreeTopo
-from mininet.util import custom, waitListening, decode
+from mininet.util import custom, waitListening
 from mininet.log import setLogLevel, info
 from mininet.clean import cleanup
 
@@ -73,7 +73,7 @@ def bwtest( cpuLimits, period_us=100000, seconds=10 ):
             # which only iperf < 2.0.14 reports
             bps = 0
             while not bps:
-                result = decode( popen.stdout.readline() ).split( ',' )
+                result = popen.stdout.readline().decode().split( ',' )
                 bps = float( result[ -1 ] )
             popen.terminate()
             net.stop()

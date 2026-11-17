@@ -5,13 +5,14 @@ Test for multipoll.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 
 class testMultiPoll( unittest.TestCase ):
 
     def testMultiPoll( self ):
         "Verify that we receive one ping per second per host"
-        p = pexpect.spawn( 'python -m mininet.examples.multipoll' )
+        p = pexpect.spawn( 'python -m mininet.examples.multipoll',
+                           encoding='utf-8' )
         opts = [ r"\*\*\* (h\d) :" ,
                  r"(h\d+): \d+ bytes from",
                  r"Monitoring output for (\d+) seconds",

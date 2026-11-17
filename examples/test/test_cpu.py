@@ -15,7 +15,7 @@ cfs	10%	1.29e+09
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 import sys
 
 class testCPU( unittest.TestCase ):
@@ -25,7 +25,8 @@ class testCPU( unittest.TestCase ):
     @unittest.skipIf( '-quick' in sys.argv, 'long test' )
     def testCPU( self ):
         "Verify that CPU utilization is monotonically decreasing for each scheduler"
-        p = pexpect.spawn( 'python -m mininet.examples.cpu', timeout=300 )
+        p = pexpect.spawn( 'python -m mininet.examples.cpu', timeout=300,
+                           encoding='utf-8' )
         # matches each line from results( shown above )
         opts = [ r'([a-z]+)\t([\d\.]+)%\t([\d\.e\+]+)',
                  pexpect.EOF ]

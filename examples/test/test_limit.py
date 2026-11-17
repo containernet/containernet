@@ -5,7 +5,7 @@ Test for limit.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 import sys
 
 class testLimit( unittest.TestCase ):
@@ -13,7 +13,8 @@ class testLimit( unittest.TestCase ):
     @unittest.skipIf( '-quick' in sys.argv, 'long test' )
     def testLimit( self ):
         "Verify that CPU limits are within a 2% tolerance of limit for each scheduler"
-        p = pexpect.spawn( 'python -m mininet.examples.limit' )
+        p = pexpect.spawn( 'python -m mininet.examples.limit',
+                           encoding='utf-8' )
         opts = [ r'\*\*\* Testing network ([\d\.]+) Mbps',
                  r'\*\*\* Results: \[([\d\., ]+)\]',
                  pexpect.EOF ]

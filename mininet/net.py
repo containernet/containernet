@@ -92,7 +92,7 @@ from mininet.nodelib import NAT
 from mininet.link import Link, Intf
 from mininet.util import ( quietRun, fixLimits, numCores, ensureRoot,
                            macColonHex, netParse, ipAdd,
-                           waitListening, BaseString )
+                           waitListening )
 from mininet.term import cleanUpScreens, makeTerms
 
 from subprocess import Popen
@@ -236,7 +236,7 @@ class Mininet( object ):
         """
         Remove a host from the network at runtime.
         """
-        if not isinstance( name, BaseString ) and name is not None:
+        if not isinstance( name, str ) and name is not None:
             name = name.name  # if we get a host object
         try:
             h = self.get(name)
@@ -407,8 +407,8 @@ class Mininet( object ):
             params: additional link params (optional)
             returns: link object"""
         # Accept node objects or names
-        node1 = node1 if not isinstance( node1, BaseString ) else self[ node1 ]
-        node2 = node2 if not isinstance( node2, BaseString ) else self[ node2 ]
+        node1 = node1 if not isinstance( node1, str ) else self[ node1 ]
+        node2 = node2 if not isinstance( node2, str ) else self[ node2 ]
         options = dict( params )
         # Port is optional
         if port1 is not None:
@@ -440,8 +440,8 @@ class Mininet( object ):
         or the nodes the link connects.
         """
         if link is None:
-            if (isinstance( node1, BaseString )
-                    and isinstance( node2, BaseString )):
+            if (isinstance( node1, str )
+                    and isinstance( node2, str )):
                 try:
                     node1 = self.get(node1)
                 except:

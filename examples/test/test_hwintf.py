@@ -7,7 +7,7 @@ Test for hwintf.py
 import unittest
 import re
 
-from mininet.util import pexpect
+import pexpect
 
 from mininet.log import setLogLevel
 from mininet.node import Node
@@ -26,7 +26,8 @@ class testHwintf( unittest.TestCase ):
 
     def testLocalPing( self ):
         "Verify connectivity between virtual hosts using pingall"
-        p = pexpect.spawn( 'python -m mininet.examples.hwintf %s' % self.n0.intf() )
+        p = pexpect.spawn( 'python -m mininet.examples.hwintf %s' % self.n0.intf(),
+                           encoding='utf-8' )
         p.expect( self.prompt )
         p.sendline( 'pingall' )
         p.expect ( r'(\d+)% dropped' )
@@ -38,7 +39,8 @@ class testHwintf( unittest.TestCase ):
 
     def testExternalPing( self ):
         "Verify connnectivity between virtual host and virtual-physical 'external' host "
-        p = pexpect.spawn( 'python -m mininet.examples.hwintf %s' % self.n0.intf() )
+        p = pexpect.spawn( 'python -m mininet.examples.hwintf %s' % self.n0.intf(),
+                           encoding='utf-8' )
         p.expect( self.prompt )
         # test ping external to internal
         expectStr = r'(\d+) packets transmitted, (\d+) received'

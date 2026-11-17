@@ -5,7 +5,7 @@ Test for nat.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 from mininet.util import quietRun
 
 destIP = '8.8.8.8' # Google DNS
@@ -18,7 +18,7 @@ class testNAT( unittest.TestCase ):
                       'Destination IP is not reachable' )
     def testNAT( self ):
         "Attempt to ping an IP on the Internet and verify 0% packet loss"
-        p = pexpect.spawn( 'python -m mininet.examples.nat' )
+        p = pexpect.spawn( 'python -m mininet.examples.nat', encoding='utf-8' )
         p.expect( self.prompt )
         p.sendline( 'h1 ping -c 1 %s' % destIP )
         p.expect ( r'(\d+)% packet loss' )

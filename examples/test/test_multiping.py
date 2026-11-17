@@ -5,7 +5,7 @@ Test for multiping.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 from collections import defaultdict
 
 class testMultiPing( unittest.TestCase ):
@@ -13,7 +13,8 @@ class testMultiPing( unittest.TestCase ):
     def testMultiPing( self ):
         """Verify that each target is pinged at least once, and
            that pings to 'real' targets are successful and unknown targets fail"""
-        p = pexpect.spawn( 'python -m mininet.examples.multiping' )
+        p = pexpect.spawn( 'python -m mininet.examples.multiping',
+                           encoding='utf-8' )
         opts = [ r"Host (h\d+) \(([\d.]+)\) will be pinging ips: ([\d\. ]+)",
                  r"(h\d+): ([\d.]+) -> ([\d.]+) \d packets transmitted, (\d) received",
                  pexpect.EOF ]

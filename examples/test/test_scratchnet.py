@@ -5,7 +5,7 @@ Test for scratchnet.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 
 class testScratchNet( unittest.TestCase ):
 
@@ -13,7 +13,7 @@ class testScratchNet( unittest.TestCase ):
 
     def pingTest( self, name ):
         "Verify that no ping packets were dropped"
-        p = pexpect.spawn( 'python -m %s' % name )
+        p = pexpect.spawn( 'python -m %s' % name, encoding='utf-8' )
         index = p.expect( self.opts, timeout=120 )
         self.assertEqual( index, 0 )
         p.wait()

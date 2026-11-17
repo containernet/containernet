@@ -51,8 +51,8 @@ from time import sleep
 
 from mininet.log import info, error, warn, debug
 from mininet.util import ( quietRun, errRun, errFail, moveIntf, isShellBuiltin,
-                           numCores, retry, mountCgroups, BaseString, decode,
-                           encode, getincrementaldecoder, Python3, which )
+                           numCores, retry, mountCgroups,
+                           getincrementaldecoder, which )
 from mininet.moduledeps import pathCheck
 from mininet.link import Link, Intf, TCIntf, OVSIntf
 
@@ -80,7 +80,7 @@ class Node( object ):
         self.inNamespace = params.get( 'inNamespace', inNamespace )
 
         # Python 3 complains if we don't wait for shell exit
-        self.waitExited = params.get( 'waitExited', Python3 )
+        self.waitExited = params.get( 'waitExited', True )
 
         # Stash configuration parameters for future reference
         self.params = params
@@ -176,7 +176,7 @@ class Node( object ):
     def mountPrivateDirs( self ):
         "mount private directories"
         # Avoid expanding a string into a list of chars
-        assert not isinstance( self.privateDirs, BaseString )
+        assert not isinstance( self.privateDirs, str )
         for directory in self.privateDirs:
             if isinstance( directory, tuple ):
                 # mount given private directory
@@ -264,7 +264,7 @@ class Node( object ):
     def write( self, data ):
         """Write data to node.
            data: string"""
-        os.write( self.stdin.fileno(), encode( data ) )
+        os.write( self.stdin.fileno(), data.encode() )
 
     def terminate( self ):
         "Send kill signal to Node and clean up after it."
@@ -419,7 +419,7 @@ class Node( object ):
             if isinstance( args[ 0 ], list ):
                 # popen([cmd, arg1, arg2...])
                 cmd = args[ 0 ]
-            elif isinstance( args[ 0 ], BaseString ):
+            elif isinstance( args[ 0 ], str ):
                 # popen("cmd arg1 arg2...")
                 cmd = [ args[ 0 ] ] if shell else args[ 0 ].split()
             else:
@@ -442,7 +442,7 @@ class Node( object ):
         # Warning: this can fail with large numbers of fds!
         out, err = popen.communicate()
         exitcode = popen.wait()
-        return decode( out ), decode( err ), exitcode
+        return out.decode(), err.decode(), exitcode
 
     # Interface management, configuration, and routing
 
@@ -505,7 +505,7 @@ class Node( object ):
         """
         if not intf:
             return self.defaultIntf()
-        elif isinstance( intf, BaseString):
+        elif isinstance( intf, str):
             return self.nameToIntf[ intf ]
         else:
             return intf
@@ -563,7 +563,7 @@ class Node( object ):
         """Set the default route to go through intf.
            intf: Intf or {dev <intfname> via <gw-ip> ...}"""
         # Note setParam won't call us if intf is none
-        if isinstance( intf, BaseString ) and ' ' in intf:
+        if isinstance( intf, str ) and ' ' in intf:
             params = intf
         else:
             params = 'dev %s' % intf

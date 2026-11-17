@@ -5,14 +5,15 @@ Tests for bind.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 
 class testBind( unittest.TestCase ):
 
     prompt = 'containernet>'
 
     def setUp( self ):
-        self.net = pexpect.spawn( 'python -m mininet.examples.bind' )
+        self.net = pexpect.spawn( 'python -m mininet.examples.bind',
+                                  encoding='utf-8' )
         self.net.expect( r"Private Directories: \[([\w\s,'/]+)\]" )
         self.directories = []
         # parse directories from mn output

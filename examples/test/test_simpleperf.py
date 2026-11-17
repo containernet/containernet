@@ -5,7 +5,7 @@ Test for simpleperf.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 import sys
 from mininet.log import setLogLevel
 
@@ -19,7 +19,8 @@ class testSimplePerf( unittest.TestCase ):
         # 10 Mb/s, plus or minus 20% tolerance
         BW = 10
         TOLERANCE = .2
-        p = pexpect.spawn( 'python -m mininet.examples.simpleperf testmode' )
+        p = pexpect.spawn( 'python -m mininet.examples.simpleperf testmode',
+                           encoding='utf-8' )
         # check iperf results
         p.expect( r"Results: \['10M', '([\d\.]+) .bits/sec", timeout=480 )
         measuredBw = float( p.match.group( 1 ) )

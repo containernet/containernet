@@ -5,14 +5,15 @@ Test for numberedports.py
 """
 
 import unittest
-from mininet.util import pexpect
+import pexpect
 from collections import defaultdict
 
 class testNumberedports( unittest.TestCase ):
 
     def testConsistency( self ):
         """verify consistency between mininet and ovs ports"""
-        p = pexpect.spawn( 'python -m mininet.examples.numberedports' )
+        p = pexpect.spawn( 'python -m mininet.examples.numberedports',
+                           encoding='utf-8' )
         opts = [ r'Validating that s1-eth\d is actually on port \d ... Validated.',
                  r'Validating that s1-eth\d is actually on port \d ... WARNING',
                  pexpect.EOF ]
@@ -31,7 +32,8 @@ class testNumberedports( unittest.TestCase ):
 
     def testNumbering( self ):
         """verify that all of the port numbers are printed correctly and consistent with their interface"""
-        p = pexpect.spawn( 'python -m mininet.examples.numberedports' )
+        p = pexpect.spawn( 'python -m mininet.examples.numberedports',
+                           encoding='utf-8' )
         opts = [ r's1-eth(\d+) :  (\d+)',
                  pexpect.EOF ]
         count_intfs = 0
