@@ -162,12 +162,6 @@ to an interface in the root namespace (generaly the control network
 already lives in the root namespace, so it does not need to be explicitly
 connected.)
 
-#### tree1024.py:
-
-This example attempts to create a 1024-host network, and then runs the
-CLI on it. It may run into scalability limits, depending on available
-memory and `sysctl` configuration (see `INSTALL`.)
-
 #### treeping64.py:
 
 This example creates a 64-host tree network, and attempts to check full
