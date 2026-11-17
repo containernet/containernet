@@ -8,11 +8,12 @@ import re
 import shutil
 import tempfile
 import unittest
+from types import SimpleNamespace
 
 import docker
 from mininet.clean import cleanup
 from mininet.net import Containernet, Mininet
-from mininet.node import CPULimitedHost, Docker
+from mininet.node import CPULimitedHost, Docker, OVSSwitch
 
 IMAGE = 'containernet_example:debian13'
 
@@ -23,6 +24,18 @@ class testNodes( unittest.TestCase ):
     @staticmethod
     def tearDown():
         cleanup()
+
+    def testBatchStartup( self ):
+        "batchStartup() runs each queued command once and nothing else"
+        sw = SimpleNamespace( commands=[ 'add-br x' ], batch=True, intfs={} )
+        calls = []
+        run = lambda cmd, **_kwargs: calls.append( cmd )
+        OVSSwitch.batchStartup( [ sw ], run=run )
+        self.assertEqual( calls, [ 'ovs-vsctl add-br x' ] )
+        self.assertEqual( ( sw.commands, sw.batch ), ( [], False ) )
+        del calls[ : ]
+        OVSSwitch.batchStartup( [ sw ], run=run )
+        self.assertEqual( calls, [] )
 
     def testCPUFracRefusesRT( self ):
         "setCPUFrac() refuses sched='rt' with an error"

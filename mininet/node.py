@@ -1666,9 +1666,9 @@ class OVSSwitch( Switch ):
                     run( cmds, shell=True )
                     cmds = 'ovs-vsctl'
                 cmds += ' ' + cmd
-                switch.cmds = []
-                switch.batch = False
-        if cmds:
+            switch.commands = []
+            switch.batch = False
+        if cmds != 'ovs-vsctl':
             run( cmds, shell=True )
         # Reapply link config if necessary...
         for switch in switches:
