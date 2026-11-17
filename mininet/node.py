@@ -42,7 +42,6 @@ import re
 import signal
 import select
 import docker
-import json
 from functools import wraps
 from re import findall
 from subprocess import Popen, PIPE
@@ -1088,69 +1087,20 @@ class Docker ( Host ):
         return True
 
     def _check_image_exists(self, imagename=None, pullImage=False, _id=None):
-        # split tag from repository if a tag is specified
-        if imagename:
-            if ":" in imagename:
-                #If two :, then the first is to specify a port. Otherwise, it must be a tag
-                slices = imagename.split(":")
-                repo = ":".join(slices[0:-1])
-                tag = slices[-1]
-            else:
-                repo = imagename
-                tag = "latest"
-        else:
-            repo, tag = "None", "None"
-
-        if self._image_exists(repo, tag, _id):
-            return True
-
-        # image not found
-        if pullImage:
-            if self._pull_image(repo, tag):
-                info('*** Download of "%s:%s" successful\n' % (repo, tag))
-                return True
-        # we couldn't find the image
-        return False
-
-    def _image_exists(self, repo, tag, _id=None):
-        """
-        Checks if the repo:tag image exists locally
-        :return: True if the image exists locally. Else false.
-        """
-        debug("Checking if the image exists locally.")
-        images = self.dcli.images()
-        imageTag = "%s:%s" % (repo, tag)
-        for image in images:
-            if image.get("RepoTags", None):
-                if imageTag in image.get("RepoTags", []):
-                    debug("Image '{}' exists.\n".format(imageTag))
-                    return True
-            if image.get("Id", None):
-                debug("; ".join([str(repo), str(tag), str(_id), str(image.get("Id"))]))
-                if image.get("Id") == _id:
-                    return True
-        return False
-
-    def _pull_image(self, repository, tag):
-        """
-        :return: True if pull was successful. Else false.
-        """
+        """Return True if the image imagename (or the image ID _id) exists.
+           pullImage: pull a missing image. A failed pull raises
+           docker.errors.APIError."""
+        image = _id or imagename
         try:
-            info('*** Image "%s:%s" not found. Trying to load the image. \n' % (repository, tag))
-            info('*** This can take some minutes...\n')
-
-            message = ""
-            for line in self.dcli.pull(repository, tag, stream=True):
-                # Collect output of the log for enhanced error feedback
-                message = message + json.dumps(json.loads(line), indent=4)
-
-        except BaseException as ex:
-            error('*** error: _pull_image: %s:%s failed.' % (repository, tag)
-                  + message)
-        #if not self._image_exists(repository, tag):
-        #    error('*** error: _pull_image: %s:%s failed.' % (repository, tag)
-        #          + message)
-        #    return False
+            self.d_client.images.get(image)
+            return True
+        except docker.errors.ImageNotFound:
+            if not pullImage:
+                return False
+        info('*** Image "%s" not found. Pulling it, this can take some '
+             'minutes...\n' % image)
+        self.d_client.images.pull(image)
+        info('*** Download of "%s" successful\n' % image)
         return True
 
     def update_resources(self, **kwargs):
