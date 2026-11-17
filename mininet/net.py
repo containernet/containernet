@@ -162,6 +162,7 @@ class Mininet:
         self.nameToNode = {}  # name to Node (Host/Switch) objects
 
         self.terms = []  # list of spawned xterm processes
+        self.stopped = False
 
         Mininet.init()  # Initialize Mininet if necessary
 
@@ -632,6 +633,10 @@ class Mininet:
 
     def stop( self ):
         "Stop the controller(s), switches and hosts"
+        # The nodes and links of a stopped network are gone
+        if self.stopped:
+            return
+        self.stopped = True
         info( '*** Stopping %i controllers\n' % len( self.controllers ) )
         for controller in self.controllers:
             info( controller.name + ' ' )

@@ -37,6 +37,12 @@ class testNet( unittest.TestCase ):
         net.start()
         return net
 
+    def testStopTwice( self ):
+        "A second stop() does nothing"
+        net = self.lab()
+        net.stop()
+        net.stop()
+
     def testLinkNotFast( self ):
         "addLink() with fast=False makes a link that works"
         net = Mininet( controller=None )
