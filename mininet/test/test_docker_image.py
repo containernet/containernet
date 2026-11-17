@@ -1,12 +1,16 @@
 """Test the image and the container settings of Docker hosts: a failed
-   pull raises."""
+   pull raises, and a host without limits gets no update call."""
 
 import unittest
+from unittest import mock
 
 import docker
 
 from mininet.clean import cleanup
+from mininet.net import Containernet
 from mininet.node import Docker
+
+IMAGE = 'containernet_example:debian13'
 
 
 class testDockerImage( unittest.TestCase ):
@@ -25,6 +29,19 @@ class testDockerImage( unittest.TestCase ):
         # No registry listens on port 1, so the pull must fail
         with self.assertRaises( docker.errors.APIError ):
             d._check_image_exists( 'localhost:1/cn-missing:none', True )
+
+    def testNoUpdateWithoutLimits( self ):
+        "A host without limits gets no update call and no cgroup parent"
+        net = Containernet( controller=None )
+        try:
+            with mock.patch.object( docker.APIClient,
+                                    'update_container' ) as update:
+                d1 = net.addDocker( 'd1', dimage=IMAGE )
+            self.assertEqual( update.call_args_list, [] )
+            hc = d1.dcli.inspect_container( d1.dc )[ 'HostConfig' ]
+            self.assertEqual( hc[ 'CgroupParent' ], '' )
+        finally:
+            net.stop()
 
 
 if __name__ == '__main__':

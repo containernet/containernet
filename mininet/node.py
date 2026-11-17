@@ -723,6 +723,7 @@ class Docker ( Host ):
         * cpuset_cpus: Bind containers to CPU 0 = cpu_1 ... n-1 = cpu_n (string: '0,2')
         * mem_limit: Memory limit (format: <number>[<unit>], where unit = b, k, m or g)
         * memswap_limit: Total limit = memory + swap
+        * cgroup_parent: Parent cgroup of the container (default: Docker's)
 
         All resource limits can be updated at runtime! Use:
         * updateCpuLimits(...)
@@ -762,6 +763,7 @@ class Docker ( Host ):
                      'cpus': None,
                      'device_requests': [],
                      'runtime': None,  # e.g. 'nvidia'
+                     'cgroup_parent': None,  # None: the default of Docker
                      }
         defaults.update( kwargs )
 
@@ -842,11 +844,7 @@ class Docker ( Host ):
             cap_add=self.cap_add,  # see docker-py docu
             sysctls=self.sysctls,   # see docker-py docu
             storage_opt=self.storage_opt,
-            # Assuming Docker uses the systemd driver, the containers get
-            # their own slice.
-            # If you're using cgroupfs use /docker instead
-            # cgroup_parent='/docker'
-            cgroup_parent='mininetcgroup.slice',
+            cgroup_parent=defaults['cgroup_parent'],
             shm_size=self.shm_size,
             nano_cpus=self.nano_cpus,
             device_requests=self.device_requests,
@@ -1125,8 +1123,10 @@ class Docker ( Host ):
         self.resources.update(kwargs)
         # filter out None values to avoid errors
         resources_filtered = {res: self.resources[res] for res in self.resources if self.resources[res] is not None}
-        info("{1}: update resources {0}\n".format(resources_filtered, self.name))
-        self.dcli.update_container(self.dc, **resources_filtered)
+        # No limit: no update call
+        if resources_filtered:
+            info("{1}: update resources {0}\n".format(resources_filtered, self.name))
+            self.dcli.update_container(self.dc, **resources_filtered)
 
     def updateCpuLimit(self, cpu_quota=None, cpu_period=-1, cpu_shares=-1, cores=None):
         """

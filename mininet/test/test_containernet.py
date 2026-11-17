@@ -112,8 +112,7 @@ class simpleTestTopology( unittest.TestCase ):
         Helper to interact with local docker instance.
         """
         if self.docker_cli is None:
-            self.docker_cli = docker.APIClient(
-                base_url='unix://var/run/docker.sock')
+            self.docker_cli = docker.from_env().api
         return self.docker_cli
 
     @staticmethod
