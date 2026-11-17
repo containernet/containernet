@@ -142,6 +142,30 @@
       tags:
         - notindocker
 
+    # NetworkManager leaves the lab devices alone: the links <node>-eth<n>,
+    # the veth pairs of addExternal() and the Open vSwitch devices. Its globs
+    # know only * and ?, so s? and s?? match the switches s1 to s99.
+    - name: Keep NetworkManager away from the lab devices
+      when: "'network-manager' in ansible_facts['packages']"
+      ansible.builtin.copy:
+        dest: /etc/NetworkManager/conf.d/99-containernet.conf
+        mode: "0644"
+        content: |
+          [keyfile]
+          unmanaged-devices+=interface-name:*-eth*;interface-name:cnxv*;interface-name:ovs-system;interface-name:s?;interface-name:s??
+      register: nm_conf
+      tags:
+        - notindocker
+
+    # A NetworkManager that does not run reads the file at its start
+    - name: Load the configuration of NetworkManager
+      when: nm_conf is changed
+      ansible.builtin.command:
+        cmd: systemctl try-reload-or-restart NetworkManager
+      changed_when: true
+      tags:
+        - notindocker
+
     # The man page of mn needs the venv, which the user creates later
     - name: Build and install mnexec and its man page
       ansible.builtin.command:
