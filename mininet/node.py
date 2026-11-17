@@ -41,6 +41,7 @@ import pty
 import re
 import signal
 import select
+import shlex
 import docker
 from functools import wraps
 from re import findall
@@ -920,24 +921,23 @@ class Docker ( Host ):
         # Containernet ignores the CMD field of the Dockerfile.
         # Lets try to load it here and manually execute it once the
         # container is started and configured by Containernet:
-        cmd_field = self.get_cmd_field(self.dimage)
-        entryp_field = self.get_entrypoint_field(self.dimage)
-        if entryp_field is not None:
-            if cmd_field is None:
-                cmd_field = list()
-            # clean up cmd_field
-            try:
-                cmd_field.remove(u'/bin/sh')
-                cmd_field.remove(u'-c')
-            except ValueError:
-                pass
-            # we just add the entryp. commands to the beginning:
-            cmd_field = entryp_field + cmd_field
-        if cmd_field is not None:
-            cmd_field.append("> /dev/pts/0 2>&1")  # make output available to docker logs
-            cmd_field.append("&")  # put to background (works, but not nice)
-            info("{}: running CMD: {}\n".format(self.name, cmd_field))
-            self.cmd(" ".join(cmd_field))
+        cmd = self.imageCmd(self.get_entrypoint_field(self.dimage),
+                            self.get_cmd_field(self.dimage))
+        if cmd:
+            info("{}: running CMD: {}\n".format(self.name, cmd))
+            self.cmd(cmd)
+
+    @staticmethod
+    def imageCmd(entrypoint, cmd):
+        """Return the shell command that runs ENTRYPOINT and CMD of an
+           image as Docker does: the argument list entrypoint + cmd. A
+           shell form is the list /bin/sh -c <string>, which Docker
+           also runs as it is. The output goes to docker logs, and the
+           command runs in the background. None: nothing to run."""
+        argv = (entrypoint or []) + (cmd or [])
+        if not argv:
+            return None
+        return shlex.join(argv) + " > /dev/pts/0 2>&1 &"
 
     def get_cmd_field(self, imagename):
         """

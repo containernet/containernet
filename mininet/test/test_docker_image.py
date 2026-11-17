@@ -1,7 +1,11 @@
 """Test the image and the container settings of Docker hosts: a failed
-   pull raises, a host without limits gets no update call, and a host
-   publishes no port on the addresses of the host by default."""
+   pull raises, a host without limits gets no update call, a host
+   publishes no port on the addresses of the host by default, and
+   start() runs ENTRYPOINT and CMD of the image as Docker does."""
 
+import io
+import shlex
+import time
 import unittest
 from unittest import mock
 
@@ -12,6 +16,10 @@ from mininet.net import Containernet
 from mininet.node import Docker
 
 IMAGE = 'containernet_example:debian13'
+CMDIMAGE = 'containernet_cmd:test'
+# A CMD in exec form with a space and quotes in an argument
+CMDFILE = ( b'FROM containernet_example:debian13\n'
+            b'CMD ["sh", "-c", "echo \'daemon off;\' > /tmp/cmd.out"]\n' )
 
 
 class testDockerImage( unittest.TestCase ):
@@ -67,6 +75,43 @@ class testDockerImage( unittest.TestCase ):
             self.assertFalse( d1.dcli.port( d1.dc, 8080 ) )
         finally:
             net.stop()
+
+    def testImageCmd( self ):
+        """The shell splits the command of imageCmd() into the argument
+           list of Docker: ENTRYPOINT + CMD, each in exec or shell form"""
+        tail = ' > /dev/pts/0 2>&1 &'
+        exe = [ 'nginx', '-g', 'daemon off;' ]
+        shell = [ '/bin/sh', '-c', "nginx -g 'daemon off;'" ]
+        entry = [ '/entry.sh', 'a b' ]
+        for ep, cmd in ( ( None, exe ), ( None, shell ),
+                         ( entry, exe ), ( entry, shell ),
+                         ( entry, None ) ):
+            with self.subTest( entrypoint=ep, cmd=cmd ):
+                line = Docker.imageCmd( ep, cmd )
+                self.assertTrue( line.endswith( tail ), line )
+                self.assertEqual( shlex.split( line[ :-len( tail ) ] ),
+                                  ( ep or [] ) + ( cmd or [] ) )
+        self.assertIsNone( Docker.imageCmd( None, None ) )
+
+    def testStartCmdWithQuotes( self ):
+        "start() keeps the space and the quotes of a CMD argument"
+        client = docker.from_env()
+        client.images.build( fileobj=io.BytesIO( CMDFILE ), tag=CMDIMAGE,
+                             rm=True )
+        net = Containernet( controller=None )
+        try:
+            d1 = net.addDocker( 'd1', dimage=CMDIMAGE )
+            d1.start()
+            out = ''
+            for _ in range( 50 ):
+                out = d1.cmd( 'cat /tmp/cmd.out 2>/dev/null' ).strip()
+                if out:
+                    break
+                time.sleep( .1 )
+        finally:
+            net.stop()
+            client.images.remove( CMDIMAGE, force=True )
+        self.assertEqual( out, 'daemon off;' )
 
 
 if __name__ == '__main__':
