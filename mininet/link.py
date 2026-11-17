@@ -67,12 +67,12 @@ class Intf:
         self.config( **params )
 
     def cmd( self, *args, **kwargs ):
-        "Run a command in our owning node"
-        return self.node.cmd( *args, **kwargs )
+        "Run a command of the network setup in our owning node"
+        return self.node.netCmd( *args, **kwargs )
 
     def ipLink( self, *args ):
         "Set our link state or MAC address with ip link set"
-        output, err, exit_code = self.node.pexec(
+        output, err, exit_code = self.node.netPexec(
             [ 'ip', 'link', 'set', self.name ] + list( args ) )
         return output.strip() if exit_code == 0 else err.strip()
 
@@ -87,7 +87,7 @@ class Intf:
         "Return the output of ip address show for our interface"
         # use pexec instead of node.cmd so that we dont read
         # backgrounded output from the cli.
-        output, _err, _exitCode = self.node.pexec(
+        output, _err, _exitCode = self.node.netPexec(
             [ 'ip', 'address', 'show', 'dev', self.name ] )
         # ip on a terminal (docker exec -t) can print color codes
         return re.sub( r'\x1b\[[0-9;]*m', '', output )
@@ -235,7 +235,7 @@ class Intf:
 
     def status( self ):
         "Return intf status as a string"
-        links, _err, _result = self.node.pexec( 'ip link show' )
+        links, _err, _result = self.node.netPexec( [ 'ip', 'link', 'show' ] )
         if self.name in links:
             return "OK"
         else:

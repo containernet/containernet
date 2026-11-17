@@ -443,6 +443,14 @@ class Node:
         exitcode = popen.wait()
         return out.decode(), err.decode(), exitcode
 
+    def netCmd( self, *args, **kwargs ):
+        "cmd() for a command of the network setup: ip, tc or ethtool"
+        return self.cmd( *args, **kwargs )
+
+    def netPexec( self, *args, **kwargs ):
+        "pexec() for a command of the network setup: ip, tc or ethtool"
+        return self.pexec( *args, **kwargs )
+
     # Interface management, configuration, and routing
 
     # BL notes: This might be a bit redundant or over-complicated.
@@ -545,18 +553,18 @@ class Node:
            mac: MAC address as string"""
         # ip neigh needs the interface: take the one of the route to ip
         # ip in the shell of a node can print color codes
-        route = re.sub( r'\x1b\[[0-9;]*m', '', self.cmd( 'ip route get', ip ) )
+        route = re.sub( r'\x1b\[[0-9;]*m', '', self.netCmd( 'ip route get', ip ) )
         dev = re.search( r' dev (\S+)', route )
         if not dev:
             return route
-        return self.cmd( 'ip neigh replace', ip, 'lladdr', mac,
-                         'nud permanent dev', dev.group( 1 ) )
+        return self.netCmd( 'ip neigh replace', ip, 'lladdr', mac,
+                            'nud permanent dev', dev.group( 1 ) )
 
     def setHostRoute( self, ip, intf ):
         """Add route to host.
            ip: IP address as dotted decimal
            intf: string, interface name"""
-        return self.cmd( 'ip route add', ip, 'dev', intf )
+        return self.netCmd( 'ip route add', ip, 'dev', intf )
 
     def setDefaultRoute( self, intf=None ):
         """Set the default route to go through intf.
@@ -567,7 +575,7 @@ class Node:
         else:
             params = 'dev %s' % intf
         # Do this in one line in case we're messing with the root namespace
-        self.cmd( 'ip route del default; ip route add default', params )
+        self.netCmd( 'ip route del default; ip route add default', params )
 
     # Convenience and configuration methods
 
@@ -639,7 +647,7 @@ class Node:
         self.setParam( r, 'setIP', ip=ip )
         self.setParam( r, 'setDefaultRoute', defaultRoute=defaultRoute )
         # This should be examined
-        self.cmd( 'ip link set lo ' + lo )
+        self.netCmd( 'ip link set lo ' + lo )
         return r
 
     def configDefault( self, **moreParams ):
@@ -1052,6 +1060,25 @@ class Docker ( Host ):
         self.sendCmd( *args, **kwargs )
         return self.waitOutput( verbose )
 
+    def netCmd( self, *args, **_kwargs ):
+        """Run a command of the network setup on this machine in the
+           network namespace of the container: the image needs no ip,
+           tc or ethtool"""
+        if not self._is_container_running():
+            error( "ERROR: Can't connect to Container \'%s\'' for docker host \'%s\'!\n" % (self.did, self.name) )
+            return ''
+        cmd = ' '.join( str( arg ) for arg in args )
+        return quietRun( [ 'nsenter', '-t', str( self.pid ), '-n',
+                           'sh', '-c', cmd ] )
+
+    def netPexec( self, cmd, **_kwargs ):
+        "pexec() of the command list cmd, as netCmd() runs it"
+        if not self._is_container_running():
+            message = "ERROR: Can't connect to Container \'%s\'' for docker host \'%s\'!\n" % (self.did, self.name)
+            error( message )
+            return '', message, 1
+        return errRun( [ 'nsenter', '-t', str( self.pid ), '-n' ] + cmd )
+
     def _get_pid(self):
         state = self.dcinfo.get("State", None)
         if state:
@@ -1078,11 +1105,14 @@ class Docker ( Host ):
                 self.shell = None
 
     def _is_container_running(self):
-        """Verify if container is alive"""
-        container_list = self.dcli.containers(filters={"id": self.did, "status": "running"})
-        if len(container_list) == 0:
+        """Verify if container is alive. Take the PID of its main process
+           again: a restarted container has a new PID and namespace"""
+        try:
+            self.dcinfo = self.dcli.inspect_container(self.did)
+        except docker.errors.NotFound:
             return False
-        return True
+        self.pid = self._get_pid()
+        return self.dcinfo["State"].get("Status") == "running"
 
     def _check_image_exists(self, imagename=None, pullImage=False, _id=None):
         """Return True if the image imagename (or the image ID _id) exists.

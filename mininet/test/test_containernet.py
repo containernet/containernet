@@ -275,6 +275,40 @@ class testContainernetContainerCommandExecution( simpleTestTopology ):
         # stop Mininet network
         self.stopNet()
 
+    def testNetCmdStoppedContainer( self ):
+        """
+        d0 stops: a command of the network setup gives an error line
+        and runs nothing
+        """
+        self.createNet(nswitches=1, nhosts=0, ndockers=1)
+        self.net.addLink(self.d[0], self.s[0])
+        self.startNet()
+        self.getDockerCli().stop(self.d[0].did, timeout=0)
+        for run in (lambda: self.d[0].netCmd("ip link"),
+                    lambda: self.d[0].netPexec(["ip", "link"])[0]):
+            with self.assertLogs('mininet', level='ERROR') as logs:
+                out = run()
+            self.assertEqual(out, '')
+            self.assertIn("Can't connect to Container", ''.join(logs.output))
+        self.stopNet()
+
+    def testNetCmdRestartedContainer( self ):
+        """
+        d0 restarts: a command of the network setup and a new link go
+        into the network namespace of the restarted container
+        """
+        self.createNet(nswitches=1, nhosts=0, ndockers=1)
+        self.net.addLink(self.d[0], self.s[0])
+        self.startNet()
+        cli = self.getDockerCli()
+        cli.restart(self.d[0].did, timeout=0)
+        pid = cli.inspect_container(self.d[0].did)['State']['Pid']
+        netns = os.readlink('/proc/%d/ns/net' % pid)
+        self.assertEqual(self.d[0].netCmd('readlink /proc/self/ns/net').strip(), netns)
+        self.net.addLink(self.d[0], self.s[0], params1={"ip": "10.0.0.9/8"})
+        self.assertIn('10.0.0.9/8', self.d[0].netCmd('ip addr show d0-eth1'))
+        self.stopNet()
+
 
 class testContainernetDynamicTopologies( simpleTestTopology ):
     """

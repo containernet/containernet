@@ -217,6 +217,11 @@ def moveIntfNoRetry( intf, dstNode, printError=False, runCmd=quietRun ):
         printError: if true, print error
         runCmd: function to run shell commands (quietRun)"""
     intf = str( intf )
+    # A Docker host takes the PID of its container again: a restarted
+    # container has a new one
+    refreshPid = getattr( dstNode, '_is_container_running', None )
+    if refreshPid:
+        refreshPid()
     cmd = 'ip link set %s netns %s' % ( intf, dstNode.pid )
     cmdOutput = runCmd( cmd )
     # If ip link set does not produce any output, then we can assume
