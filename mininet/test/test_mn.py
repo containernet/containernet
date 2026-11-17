@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 
-"""Test the command line of mn: its choices.
-   The test runs the installed mn command."""
+"""Test the command line of mn: its choices and the error
+   for a busy controller port. The test runs the installed mn command."""
 
 import os
 import re
+import socket
 import subprocess
 import unittest
 
@@ -37,6 +38,18 @@ class testMn( unittest.TestCase ):
             m = re.search( r'--%s=\w+\s+([\w|]+)\[,param=value' % option, out )
             self.assertTrue( m, 'no choices of --%s in:\n%s' % ( option, out ) )
             self.assertEqual( m.group( 1 ).split( '|' ), choices.split() )
+
+    def testBusyPort( self ):
+        "mn stops and names the process that listens on its controller port"
+        with socket.socket() as s:
+            s.setsockopt( socket.SOL_SOCKET, socket.SO_REUSEADDR, 1 )
+            s.bind( ( '127.0.0.1', 6653 ) )
+            s.listen()
+            # mn prints the exception and ends with exit status 0
+            out = mn( '--controller', 'ovsc', '--test', 'build' )
+        self.assertIn( 'Please shut down the controller which is running '
+                       'on port 6653', out )
+        self.assertIn( 'pid=%d,' % os.getpid(), out )
 
 
 if __name__ == '__main__':

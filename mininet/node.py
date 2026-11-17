@@ -1855,21 +1855,18 @@ class Controller( Node ):
 
     def checkListening( self ):
         "Make sure no controllers are running on our port"
-        # Verify that Telnet is installed first:
-        out, _err, returnCode = errRun( "which telnet" )
-        if 'telnet' not in out or returnCode != 0:
-            raise Exception( "Error running telnet to check for listening "
-                             "controllers; please check that it is "
-                             "installed." )
-        listening = self.cmd( "echo A | telnet -e A %s %d" %
-                              ( self.ip, self.port ) )
-        if 'Connected' in listening:
-            servers = self.cmd( 'netstat -natp' ).split( '\n' )
-            pstr = ':%d ' % self.port
-            clist = servers[ 0:1 ] + [ s for s in servers if pstr in s ]
+        if self.connects( self.ip, self.port ):
+            servers = self.cmd( "ss -tlnp 'sport = :%d'" % self.port )
             raise Exception( "Please shut down the controller which is"
                              " running on port %d:\n" % self.port +
-                             '\n'.join( clist ) )
+                             servers )
+
+    def connects( self, ip, port ):
+        "Return whether a TCP connection from our namespace to ip:port works"
+        # bash connects through /dev/tcp, in the namespace of this node
+        return 'Connected' in self.cmd(
+            "bash -c 'exec 3<>/dev/tcp/%s/%d' 2>/dev/null && echo Connected" %
+            ( ip, port ) )
 
     def start( self ):
         """Start <controller> <args> on controller.
@@ -1962,8 +1959,7 @@ class RemoteController( Controller ):
 
     def isListening( self, ip, port ):
         "Check if a remote controller is listening at a specific ip and port"
-        listening = self.cmd( "echo A | telnet -e A %s %d" % ( ip, port ) )
-        if 'Connected' not in listening:
+        if not self.connects( ip, port ):
             warn( "Unable to contact the remote controller"
                   " at %s:%d\n" % ( ip, port ) )
             return False

@@ -663,16 +663,16 @@ def waitListening( client=None, server='127.0.0.1', port=80, timeout=None ):
        returns True if server is listening"""
     runCmd = ( client.cmd if client else
                partial( quietRun, shell=True ) )
-    if not runCmd( 'which telnet' ):
-        raise Exception('Could not find telnet' )
     # pylint: disable=maybe-no-member
     serverIP = server if isinstance( server, BaseString ) else server.IP()
-    cmd = ( 'echo A | telnet -e A %s %s' % ( serverIP, port ) )
+    # bash connects through /dev/tcp, in the namespace of the client
+    cmd = ( "bash -c 'exec 3<>/dev/tcp/%s/%s' 2>&1 && echo Connected" %
+            ( serverIP, port ) )
     time = 0
     result = runCmd( cmd )
     while 'Connected' not in result:
         if 'No route' in result:
-            rtable = runCmd( 'route' )
+            rtable = runCmd( 'ip route' )
             error( 'no route to %s:\n%s' % ( server, rtable ) )
             return False
         if timeout and time >= timeout:
