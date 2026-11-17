@@ -35,7 +35,7 @@ readme = "README.md"
 mn = "mininet.mn:main"
 
 [tool.setuptools]
-packages = ["mininet", "mininet.examples", "mininet.fault_controllers"]
+packages = ["mininet", "mininet.examples"]
 
 [tool.setuptools.dynamic]
 version = { attr = "mininet.net.CONTAINERNET_VERSION" }
