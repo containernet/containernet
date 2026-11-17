@@ -2,7 +2,7 @@
 
 """
 Test bandwidth (using iperf) on linear networks of varying size,
-using both kernel and user datapaths.
+using the kernel datapath of Open vSwitch.
 
 We construct a network of N hosts and N-1 switches, connected as follows:
 
@@ -10,16 +10,11 @@ h1 <-> s1 <-> s2 .. sN-1
        |       |    |
        h2      h3   hN
 
-WARNING: by default, the reference controller only supports 16
-switches, so this test WILL NOT WORK unless you have recompiled
-your controller to support 100 switches (or more.)
-
 In addition to testing the bandwidth across varying numbers
 of switches, this example demonstrates:
 
 - creating a custom topology, LinearTestTopo
 - using the ping() and iperf() tests from Mininet()
-- testing both the kernel and user switches
 
 """
 
@@ -29,7 +24,7 @@ import sys
 from functools import partial
 
 from mininet.net import Mininet
-from mininet.node import UserSwitch, OVSKernelSwitch, Controller
+from mininet.node import OVSKernelSwitch, Controller
 from mininet.topo import Topo
 from mininet.log import lg, info
 from mininet.util import irange, quietRun
@@ -70,12 +65,7 @@ def linearBandwidthTest( lengths ):
     switchCount = max( lengths )
     hostCount = switchCount + 1
 
-    switches = { 'reference user': UserSwitch,
-                 'Open vSwitch kernel': OVSKernelSwitch }
-
-    # UserSwitch is horribly slow with recent kernels.
-    # We can reinstate it once its performance is fixed
-    del switches[ 'reference user' ]
+    switches = { 'Open vSwitch kernel': OVSKernelSwitch }
 
     topo = LinearTestTopo( hostCount )
 
@@ -99,7 +89,7 @@ def linearBandwidthTest( lengths ):
         for n in lengths:
             src, dst = net.hosts[ 0 ], net.hosts[ n ]
             # Try to prime the pump to reduce PACKET_INs during test
-            # since the reference controller is reactive
+            # since the controller is reactive
             src.cmd( 'telnet', dst.IP(), '5001' )
             info( "testing", src.name, "<->", dst.name, '\n' )
             # serverbw = received; _clientbw = buffered

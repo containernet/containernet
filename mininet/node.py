@@ -20,9 +20,6 @@ CPULimitedHost: a virtual host whose CPU bandwidth is limited by
 
 Switch: superclass for switch nodes.
 
-UserSwitch: a switch using the user-space switch from the OpenFlow
-    reference implementation.
-
 OVSSwitch: a switch using the Open vSwitch OpenFlow-compatible switch
     implementation (openvswitch.org).
 
@@ -32,7 +29,7 @@ OVSBridge: an Ethernet bridge implemented using Open vSwitch.
 IVSSwitch: OpenFlow switch using the Indigo Virtual Switch.
 
 Controller: superclass for OpenFlow controllers. The default controller
-    is controller(8) from the reference implementation.
+    is ovs-testcontroller(8) from Open vSwitch.
 
 OVSController: The test controller from Open vSwitch.
 
@@ -62,7 +59,7 @@ from mininet.log import info, error, warn, debug
 from mininet.util import ( quietRun, errRun, errFail, moveIntf, isShellBuiltin,
                            numCores, retry, mountCgroups, BaseString, decode,
                            encode, getincrementaldecoder, Python3, which )
-from mininet.moduledeps import moduleDeps, pathCheck, TUN
+from mininet.moduledeps import pathCheck
 from mininet.link import Link, Intf, TCIntf, OVSIntf
 
 
@@ -1556,108 +1553,6 @@ class Switch( Node ):
             self.__class__.__name__, self.name, intfs, self.pid )
 
 
-class UserSwitch( Switch ):
-    "User-space switch."
-
-    dpidLen = 12
-
-    def __init__( self, name, dpopts='--no-slicing', **kwargs ):
-        """Init.
-           name: name for the switch
-           dpopts: additional arguments to ofdatapath (--no-slicing)"""
-        Switch.__init__( self, name, **kwargs )
-        pathCheck( 'ofdatapath', 'ofprotocol',
-                   moduleName='the OpenFlow reference user switch' +
-                              '(openflow.org)' )
-        if self.listenPort:
-            self.opts += ' --listen=ptcp:%i ' % self.listenPort
-        else:
-            self.opts += ' --listen=punix:/tmp/%s.listen' % self.name
-        self.dpopts = dpopts
-
-    @classmethod
-    def setup( cls ):
-        "Ensure any dependencies are loaded; if not, try to load them."
-        if not os.path.exists( '/dev/net/tun' ):
-            moduleDeps( add=TUN )
-
-    def dpctl( self, *args ):
-        "Run dpctl command"
-        listenAddr = None
-        if not self.listenPort:
-            listenAddr = 'unix:/tmp/%s.listen' % self.name
-        else:
-            listenAddr = 'tcp:127.0.0.1:%i' % self.listenPort
-        return self.cmd( 'dpctl ' + ' '.join( args ) +
-                         ' ' + listenAddr )
-
-    def connected( self ):
-        "Is the switch connected to a controller?"
-        status = self.dpctl( 'status' )
-        return ( 'remote.is-connected=true' in status and
-                 'local.is-connected=true' in status )
-
-    @staticmethod
-    def TCReapply( intf ):
-        """Unfortunately user switch and Mininet are fighting
-           over tc queuing disciplines. To resolve the conflict,
-           we re-create the user switch's configuration, but as a
-           leaf of the TCIntf-created configuration."""
-        if isinstance( intf, TCIntf ):
-            ifspeed = 10000000000  # 10 Gbps
-            minspeed = ifspeed * 0.001
-
-            res = intf.config( **intf.params )
-
-            if res is None:  # link may not have TC parameters
-                return
-
-            # Re-add qdisc, root, and default classes user switch created, but
-            # with new parent, as setup by Mininet's TCIntf
-            parent = res['parent']
-            intf.tc( "%s qdisc add dev %s " + parent +
-                     " handle 1: htb default 0xfffe" )
-            intf.tc( "%s class add dev %s classid 1:0xffff parent 1: htb rate "
-                     + str(ifspeed) )
-            intf.tc( "%s class add dev %s classid 1:0xfffe parent 1:0xffff " +
-                     "htb rate " + str(minspeed) + " ceil " + str(ifspeed) )
-
-    def start( self, controllers ):
-        """Start OpenFlow reference user datapath.
-           Log to /tmp/sN-{ofd,ofp}.log.
-           controllers: list of controller objects"""
-        # Add controllers
-        clist = ','.join( [ 'tcp:%s:%d' % ( c.IP(), c.port )
-                            for c in controllers ] )
-        ofdlog = '/tmp/' + self.name + '-ofd.log'
-        ofplog = '/tmp/' + self.name + '-ofp.log'
-        intfs = [ str( i ) for i in self.intfList() if not i.IP() ]
-        self.cmd( 'ofdatapath -i ' + ','.join( intfs ) +
-                  ' punix:/tmp/' + self.name + ' -d %s ' % self.dpid +
-                  self.dpopts +
-                  ' 1> ' + ofdlog + ' 2> ' + ofdlog + ' &' )
-        self.cmd( 'ofprotocol unix:/tmp/' + self.name +
-                  ' ' + clist +
-                  ' --fail=closed ' + self.opts +
-                  ' 1> ' + ofplog + ' 2>' + ofplog + ' &' )
-        if "no-slicing" not in self.dpopts:
-            # Only TCReapply if slicing is enable
-            sleep(1)  # Allow ofdatapath to start before re-arranging qdisc's
-            for intf in self.intfList():
-                if not intf.IP():
-                    self.TCReapply( intf )
-
-    def stop( self, deleteIntfs=True ):
-        """Stop OpenFlow reference user datapath.
-           deleteIntfs: delete interfaces? (True)"""
-        self.cmd( 'kill %ofdatapath' )
-        self.cmd( 'kill %ofprotocol' )
-        # Wait for the end of both, so that a start() after this stop()
-        # finds the socket and the listen port free
-        self.cmd( 'wait %ofdatapath %ofprotocol' )
-        super( UserSwitch, self ).stop( deleteIntfs )
-
-
 class OVSSwitch( Switch ):
     "Open vSwitch switch. Depends on ovs-vsctl."
 
@@ -2010,7 +1905,7 @@ class Controller( Node ):
     """A Controller is a Node that is running (or has execed?) an
        OpenFlow controller."""
 
-    def __init__( self, name, inNamespace=False, command='controller',
+    def __init__( self, name, inNamespace=False, command='ovs-testcontroller',
                   cargs='ptcp:%d', cdir=None, ip="127.0.0.1",
                   port=6653, protocol='tcp', verbose=False, **params ):
         self.command = command
@@ -2082,7 +1977,7 @@ class Controller( Node ):
     @classmethod
     def isAvailable( cls ):
         "Is controller available?"
-        return which( 'controller' )
+        return which( 'ovs-testcontroller' )
 
 
 class OVSController( Controller ):

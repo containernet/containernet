@@ -16,8 +16,6 @@
     - name: Install the packages
       ansible.builtin.apt:
         name:
-          - autoconf
-          - automake
           - bridge-utils
           - build-essential
           - ca-certificates
@@ -31,11 +29,9 @@
           - iproute2
           - iptables
           - iputils-ping
-          - libtool
           - net-tools
           - openvswitch-switch
           - openvswitch-testcontroller
-          - pkg-config
           - psmisc
           - pycodestyle
           - pyflakes3
@@ -136,12 +132,6 @@
       ansible.builtin.command:
         cmd: make install-mnexec install-manpages MANPAGES=mnexec.1
         chdir: "{{ playbook_dir | dirname }}"
-      changed_when: true
-
-    - name: Build the OpenFlow reference code with util/install.sh
-      ansible.builtin.command:
-        cmd: containernet/util/install.sh -f
-        chdir: "{{ playbook_dir | dirname | dirname }}"
       changed_when: true
 
     - name: Pull the ubuntu:trusty image for the Containernet examples

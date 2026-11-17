@@ -28,14 +28,14 @@ if 'PYTHONPATH'  in os.environ:
 from mininet.clean import cleanup
 import mininet.cli
 from mininet.log import lg, LEVELS, info, debug, warn, error, output
-from mininet.net import Mininet, MininetWithControlNet, VERSION
-from mininet.node import ( Host, CPULimitedHost, Controller, OVSController,
+from mininet.net import Mininet, VERSION
+from mininet.node import ( Host, CPULimitedHost, OVSController,
                            Ryu, NOX, RemoteController, findController,
                            DefaultController, NullController,
-                           UserSwitch, OVSSwitch, OVSBridge,
+                           OVSSwitch, OVSBridge,
                            IVSSwitch )
 from mininet.nodelib import LinuxBridge
-from mininet.link import Link, TCLink, TCULink, OVSLink
+from mininet.link import Link, TCLink, OVSLink
 from mininet.topo import ( SingleSwitchTopo, LinearTopo,
                            SingleSwitchReversedTopo, MinimalTopo )
 from mininet.topolib import TreeTopo, TorusTopo
@@ -52,8 +52,7 @@ TOPOS = { 'minimal': MinimalTopo,
           'torus': TorusTopo }
 
 SWITCHDEF = 'default'
-SWITCHES = { 'user': UserSwitch,
-             'ovs': OVSSwitch,
+SWITCHES = { 'ovs': OVSSwitch,
              'ovsbr' : OVSBridge,
              # Keep ovsk for compatibility with 2.0
              'ovsk': OVSSwitch,
@@ -67,8 +66,7 @@ HOSTS = { 'proc': Host,
           'cfs': specialClass( CPULimitedHost, defaults=dict( sched='cfs' ) ) }
 
 CONTROLLERDEF = 'default'
-CONTROLLERS = { 'ref': Controller,
-                'ovsc': OVSController,
+CONTROLLERS = { 'ovsc': OVSController,
                 'nox': NOX,
                 'remote': RemoteController,
                 'ryu': Ryu,
@@ -78,7 +76,6 @@ CONTROLLERS = { 'ref': Controller,
 LINKDEF = 'default'
 LINKS = { 'default': Link,  # Note: overridden below
           'tc': TCLink,
-          'tcu': TCULink,
           'ovs': OVSLink }
 
 # TESTS dict can contain functions and/or Mininet() method names
@@ -254,8 +251,6 @@ class MininetRunner( object ):
         opts.add_option( '--verbosity', '-v', type='choice',
                          choices=list( LEVELS.keys() ), default = 'info',
                          help = '|'.join( LEVELS.keys() )  )
-        opts.add_option( '--innamespace', action='store_true',
-                         default=False, help='sw and ctrl in namespace?' )
         opts.add_option( '--listenport', type='int', default=6654,
                          help='base port for passive switch listening' )
         opts.add_option( '--nolistenport', action='store_true',
@@ -340,11 +335,6 @@ class MininetRunner( object ):
         controller = [ customClass( CONTROLLERS, c )
                        for c in opts.controller ]
 
-        if opts.switch == 'user' and opts.link == 'default':
-            debug( '*** Using TCULink with UserSwitch\n' )
-            # Use link configured correctly for UserSwitch
-            opts.link = 'tcu'
-
         link = customClass( LINKS, opts.link )
 
         if self.validate:
@@ -353,21 +343,18 @@ class MininetRunner( object ):
         if opts.nolistenport:
             opts.listenport = None
 
-        # Handle innamespace option
-        Net = MininetWithControlNet if opts.innamespace else Mininet
-
         # Wait for controllers to connect unless we're running null test
         if ( opts.test and opts.test != [ 'none' ] and
              isinstance( opts.wait, bool ) ):
             opts.wait = True
 
-        mn = Net( topo=topo,
-                  switch=switch, host=host, controller=controller, link=link,
-                  ipBase=opts.ipbase, inNamespace=opts.innamespace,
-                  xterms=opts.xterms, autoSetMacs=opts.mac,
-                  autoStaticArp=opts.arp, autoPinCpus=opts.pin,
-                  waitConnected=opts.wait,
-                  listenPort=opts.listenport )
+        mn = Mininet( topo=topo,
+                      switch=switch, host=host, controller=controller,
+                      link=link, ipBase=opts.ipbase,
+                      xterms=opts.xterms, autoSetMacs=opts.mac,
+                      autoStaticArp=opts.arp, autoPinCpus=opts.pin,
+                      waitConnected=opts.wait,
+                      listenPort=opts.listenport )
 
         if opts.ensure_value( 'nat', False ):
             with open( '/etc/resolv.conf' ) as f:

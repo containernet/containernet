@@ -27,11 +27,6 @@ This example creates a network with multiple controllers by
 creating an empty network, adding nodes to it, and manually
 starting the switches.
 
-#### controlnet.py:
-
-This examples shows how you can model the control network as well
-as the data network, by actually creating two Mininet objects.
-
 #### cpu.py:
 
 This example tests iperf bandwidth for varying CPU limits.
@@ -114,9 +109,9 @@ This example monitors a number of hosts using `host.popen()` and
 This example demonstrates monitoring output from multiple hosts using
 the `node.popen()` interface (which returns `Popen` objects) and `pmonitor()`.
 
-#### scratchnet.py, scratchnetuser.py:
+#### scratchnet.py:
 
-These two examples demonstrate how to create a network by using the lowest-
+This example demonstrates how to create a network by using the lowest-
 level Mininet functions. Generally the higher-level API is easier to use,
 but scratchnet shows what is going on behind the scenes.
 
@@ -135,7 +130,7 @@ connected.)
 #### treeping64.py:
 
 This example creates a 64-host tree network, and attempts to check full
-connectivity using `ping`, for different switch/datapath types.
+connectivity using `ping`.
 
 #### vlanhost.py:
 

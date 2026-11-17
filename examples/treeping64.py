@@ -4,7 +4,7 @@
 
 
 from mininet.log import setLogLevel, info
-from mininet.node import UserSwitch, OVSKernelSwitch, Host
+from mininet.node import OVSKernelSwitch, Host
 from mininet.topolib import TreeNet
 
 
@@ -22,8 +22,7 @@ def treePing64():
     "Run ping test on 64-node tree networks."
 
     results = {}
-    switches = { 'reference user': UserSwitch,
-                 'Open vSwitch kernel': OVSKernelSwitch }
+    switches = { 'Open vSwitch kernel': OVSKernelSwitch }
 
     for name in switches:
         info( "*** Testing", name, "datapath\n" )

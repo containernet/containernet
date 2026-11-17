@@ -21,8 +21,5 @@ class testScratchNet( unittest.TestCase ):
     def testPingKernel( self ):
         self.pingTest( 'mininet.examples.scratchnet' )
 
-    def testPingUser( self ):
-        self.pingTest( 'mininet.examples.scratchnetuser' )
-
 if __name__ == '__main__':
     unittest.main()

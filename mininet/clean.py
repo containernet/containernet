@@ -73,17 +73,11 @@ class Cleanup( object ):
         sh( 'pkill -9 -f "sudo mnexec"')
 
         info( "*** Removing junk from /tmp\n" )
-        sh( 'rm -f /tmp/vconn* /tmp/vlogs* /tmp/*.out /tmp/*.log' )
+        sh( 'rm -f /tmp/*.out /tmp/*.log' )
 
         info( "*** Removing old X11 tunnels\n" )
         cleanUpScreens()
 
-        info( "*** Removing excess kernel datapaths\n" )
-        dps = sh( "ps ax | egrep -o 'dp[0-9]+' | sed 's/dp/nl:/'"
-                  ).splitlines()
-        for dp in dps:
-            if dp:
-                sh( 'dpctl deldp ' + dp )
         info( "***  Removing OVS datapaths\n" )
         dps = sh("ovs-vsctl --timeout=1 list-br").strip().splitlines()
         if dps:

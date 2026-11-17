@@ -17,7 +17,7 @@ from mininet.log import setLogLevel, info
 from mininet.util import quietRun
 
 
-def scratchNet( cname='controller', cargs='-v ptcp:' ):
+def scratchNet( cname='ovs-testcontroller', cargs='-v ptcp:6633' ):
     "Create network from scratch using Open vSwitch."
 
     info( "*** Creating nodes\n" )

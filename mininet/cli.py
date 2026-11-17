@@ -363,7 +363,7 @@ class CLI( Cmd ):
         self.inputFile = None
 
     def do_dpctl( self, line ):
-        """Run dpctl (or ovs-ofctl) command on all switches.
+        """Run the dpctl() command of each switch: ovs-ofctl for OVS.
            Usage: dpctl command [arg1] [arg2] ..."""
         args = line.split()
         if len(args) < 1:

@@ -8,7 +8,7 @@ We move a host from s1 to s2, s2 to s3, and then back to s1.
 
 Gotchas:
 
-The reference controller doesn't support mobility, so we need to
+The default controller doesn't support mobility, so we need to
 manually flush the switch flow tables!
 
 Good luck!
