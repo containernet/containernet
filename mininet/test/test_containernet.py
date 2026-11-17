@@ -44,13 +44,6 @@ class testImageBuilding( unittest.TestCase ):
     @staticmethod
     def tearDown():
         cleanup()
-        # make sure that all pending docker containers are killed
-        with open(os.devnull, 'w') as devnull:
-            subprocess.call(
-                "docker rm -f $(docker ps --filter 'label=com.containernet' -a -q)",
-                stdout=devnull,
-                stderr=devnull,
-                shell=True)
 
     @staticmethod
     def setUp():
@@ -123,13 +116,6 @@ class simpleTestTopology( unittest.TestCase ):
     @staticmethod
     def tearDown():
         cleanup()
-        # make sure that all pending docker containers are killed
-        with open(os.devnull, 'w') as devnull:
-            subprocess.call(
-                "docker rm -f $(docker ps --filter 'label=com.containernet' -a -q)",
-                stdout=devnull,
-                stderr=devnull,
-                shell=True)
 
     def getContainernetContainers(self):
         """
@@ -779,14 +765,9 @@ class testCustomTopologies( unittest.TestCase ):
 
     @staticmethod
     def tearDown():
+        # cleanup() removes the containers, then the networks go
         cleanup()
-        # make sure that all pending docker containers and networks are killed
         with open(os.devnull, 'w') as devnull:
-            subprocess.call(
-                "docker rm -f $(docker ps --filter 'label=com.containernet' -a -q)",
-                stdout=devnull,
-                stderr=devnull,
-                shell=True)
             subprocess.call(
                 "docker network rm $(docker network ls --filter 'label=com.containernet' -q)",
                 stdout=devnull,
