@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 import docker
 from mininet.clean import cleanup
@@ -96,6 +97,27 @@ class testNodes( unittest.TestCase ):
             shutil.rmtree( path )
             client.images.remove( 'cn_nodes_build:test', force=True )
         self.assertEqual( new - before, { d1.did } )
+
+    def testStoppedOVSDeletesNoPort( self ):
+        "stop() of an OVS switch runs no ovs-vsctl on its deleted bridge"
+        net = Mininet( controller=None )
+        s1 = net.addSwitch( 's1', cls=OVSSwitch, failMode='standalone' )
+        net.addLink( net.addHost( 'h1' ), s1 )
+        net.start()
+        outs = []
+        vsctl = OVSSwitch.vsctl
+
+        def record( sw, *args, **kwargs ):
+            out = vsctl( sw, *args, **kwargs )
+            outs.append( out )
+            return out
+        try:
+            with mock.patch.object( OVSSwitch, 'vsctl', record ):
+                s1.stop()
+        finally:
+            net.stop()
+        self.assertEqual( [ o for o in outs if 'ovs-vsctl:' in ( o or '' ) ],
+                          [] )
 
 
 if __name__ == '__main__':

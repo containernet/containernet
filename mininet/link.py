@@ -229,8 +229,10 @@ class Intf:
         self.node.delIntf( self )
         self.link = None
 
-        # call detach if we have a OVSSwitch (just to be sure)
-        if isinstance( self.node, mininet.node.OVSSwitch ):
+        # Remove the port of a running OVS switch. A stopped switch
+        # has no bridge.
+        if ( isinstance( self.node, mininet.node.OVSSwitch ) and
+             self.node.started ):
             self.node.detach(self)
 
     def status( self ):
