@@ -1,4 +1,16 @@
-*.pyc
-**/*.pyc
+# The image gets only the files that the build and the examples need.
+# Everything else in the clone stays out: git data, a venv, build
+# results and local folders of the user.
+*
+!ansible
+!examples
+!mininet
+!util
+!CONTRIBUTORS
+!LICENSE
+!Makefile
+!README.md
+!mnexec.c
+!pyproject.toml
 **/__pycache__
-
+**/*.pyc
