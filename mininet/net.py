@@ -954,6 +954,12 @@ class Mininet:
         pct = cpu * 100
         info( '*** Testing CPU %.0f%% bandwidth limit\n' % pct )
         hosts = self.hosts
+        # Only a CPULimitedHost has a cgroup that we can read
+        from mininet.node import CPULimitedHost
+        for h in hosts:
+            if not isinstance( h, CPULimitedHost ):
+                raise Exception( 'runCpuLimitTest: %s is not a '
+                                 'CPULimitedHost' % h )
         cores = int( quietRun( 'nproc' ) )
         # number of processes to run a while loop on per host
         num_procs = int( ceil( cores * cpu ) )

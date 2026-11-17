@@ -8,6 +8,8 @@ import unittest
 
 from mininet.clean import cleanup
 from mininet.net import Mininet
+from mininet.node import OVSBridge
+from mininet.topo import SingleSwitchTopo
 
 
 def timeout( _signum, _frame ):
@@ -26,6 +28,14 @@ class testNet( unittest.TestCase ):
     def tearDown():
         signal.alarm( 0 )
         cleanup()
+
+    @staticmethod
+    def lab():
+        "Start h1 and h2 on the bridge s1"
+        net = Mininet( topo=SingleSwitchTopo( 2 ), switch=OVSBridge,
+                       controller=None )
+        net.start()
+        return net
 
     def testLinkNotFast( self ):
         "addLink() with fast=False makes a link that works"
@@ -49,6 +59,16 @@ class testNet( unittest.TestCase ):
         up = net.ping( [ h1, h2 ] )
         net.stop()
         self.assertEqual( ( down, up ), ( 100, 0 ) )
+
+    def testCpuLimitTestRefusal( self ):
+        "runCpuLimitTest() refuses hosts without CPU limits before it starts"
+        net = self.lab()
+        with self.assertRaises( Exception ) as cm:
+            net.runCpuLimitTest( cpu=0.1, duration=1 )
+        jobs = net.get( 'h1' ).cmd( 'jobs -p' )
+        net.stop()
+        self.assertIn( 'CPULimitedHost', str( cm.exception ) )
+        self.assertEqual( jobs.strip(), '' )
 
 
 if __name__ == '__main__':
