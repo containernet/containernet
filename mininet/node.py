@@ -714,6 +714,10 @@ class Docker ( Host ):
     We use the docker-py client library to control docker.
     """
 
+    # One client for all containers: a new client asks the engine for its
+    # version, which takes seconds with Podman
+    client = None
+
     def __init__(self, name, dimage=None, dcmd=None, build_params={},
                  **kwargs):
         """
@@ -811,7 +815,9 @@ class Docker ( Host ):
 
         # setup docker client
         # self.dcli = docker.APIClient(base_url='unix://var/run/docker.sock')
-        self.d_client = docker.from_env()
+        if Docker.client is None:
+            Docker.client = docker.from_env()
+        self.d_client = Docker.client
         self.dcli = self.d_client.api
 
         _id = None

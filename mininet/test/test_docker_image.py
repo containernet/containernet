@@ -44,6 +44,21 @@ class testDockerImage( unittest.TestCase ):
         finally:
             net.stop()
 
+    def testOneClientForAllHosts( self ):
+        "The hosts share one client, so the engine gets one version request"
+        net = Containernet( controller=None )
+        version = docker.APIClient._retrieve_server_version
+        try:
+            with mock.patch.object( docker.APIClient,
+                                    '_retrieve_server_version',
+                                    autospec=True,
+                                    side_effect=version ) as call:
+                net.addDocker( 'd1', dimage=IMAGE )
+                net.addDocker( 'd2', dimage=IMAGE )
+            self.assertLess( call.call_count, 2 )
+        finally:
+            net.stop()
+
     def testNoPublishedPorts( self ):
         "An exposed port of a host gets no host port by default"
         net = Containernet( controller=None )
