@@ -3,9 +3,13 @@
 """Test nodes and links: the batch startup of Open vSwitch, the Linux
    bridge, the CPU-limited host and the Docker host."""
 
+import os
 import re
+import shutil
+import tempfile
 import unittest
 
+import docker
 from mininet.clean import cleanup
 from mininet.net import Containernet, Mininet
 from mininet.node import CPULimitedHost, Docker
@@ -49,6 +53,24 @@ class testNodes( unittest.TestCase ):
         self.assertTrue( names )
         for name in names:
             self.assertTrue( hasattr( Docker, name ), name )
+
+    def testDockerBuildLeavesNoContainer( self ):
+        "The image build of a Docker host leaves no build container"
+        path = tempfile.mkdtemp()
+        with open( os.path.join( path, 'Dockerfile' ), 'w' ) as f:
+            f.write( 'FROM %s\nRUN true\n' % IMAGE )
+        client = docker.from_env()
+        before = { c.id for c in client.containers.list( all=True ) }
+        net = Containernet( controller=None )
+        try:
+            d1 = net.addDocker( 'd1', build_params={
+                'path': path, 'tag': 'cn_nodes_build:test', 'nocache': True } )
+            new = { c.id for c in client.containers.list( all=True ) }
+        finally:
+            net.stop()
+            shutil.rmtree( path )
+            client.images.remove( 'cn_nodes_build:test', force=True )
+        self.assertEqual( new - before, { d1.did } )
 
 
 if __name__ == '__main__':

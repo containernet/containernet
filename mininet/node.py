@@ -904,6 +904,8 @@ class Docker ( Host ):
         self.slave = None
 
     def build(self, **kwargs):
+        # docker-py keeps the build containers unless told otherwise
+        kwargs.setdefault('forcerm', True)
         image, output = self.d_client.images.build(**kwargs)
         output_str = parse_build_output(output)
         return image.id, output_str
