@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 
 """Test the names that the code derives from node names: the default
-   names of the interfaces of a link."""
+   names of the interfaces of a link and the default datapath ids."""
 
+import hashlib
 import os
 import signal
 import subprocess
@@ -171,6 +172,66 @@ class testIntfNames( unittest.TestCase ):
         net = Containernet( controller=None )
         net.addSwitch( 'sw-core-backbon', cls=OVSBridge, dpid='1' )
         net.stop()
+
+
+def sha( name ):
+    "The dpid of a hash of name"
+    return hashlib.sha256( name.encode() ).hexdigest()[ :16 ]
+
+
+class testDpid( unittest.TestCase ):
+    "Default datapath ids of switches"
+
+    @staticmethod
+    def tearDown():
+        cleanup()
+
+    def testDescriptiveNames( self ):
+        "sw-lan10 and sw-dmz10 get two ids, canonical names keep their ids"
+        net = Containernet( controller=None )
+        names = [ 's1', 's23', 'sw-lan10', 'sw-dmz10', 'x', 's2' ]
+        for name in names:
+            net.addSwitch( name, cls=OVSBridge,
+                           **( { 'dpid': '2' } if name == 'x' else {} ) )
+        h1 = net.addHost( 'h1', ip='10.0.0.1/24' )
+        h2 = net.addHost( 'h2', ip='10.0.0.2/24' )
+        net.addLink( h1, net[ 'sw-lan10' ] )
+        net.addLink( net[ 'sw-lan10' ], net[ 'sw-dmz10' ] )
+        net.addLink( h2, net[ 'sw-dmz10' ] )
+        net.start()
+        try:
+            ids = [ net[ n ].dpid for n in names ]
+            ovs = [ subprocess.check_output(
+                [ 'ovs-vsctl', 'get', 'bridge', n,
+                  'other-config:datapath-id' ],
+                universal_newlines=True ).strip().strip( '"' )
+                    for n in names ]
+            loss = net.ping( [ h1, h2 ] )
+        finally:
+            net.stop()
+        self.assertEqual( ids, [ '0000000000000001', '0000000000000017',
+                                 '000000000000000a', sha( 'sw-dmz10' ),
+                                 '0000000000000002', sha( 's2' ) ] )
+        self.assertEqual( ovs, ids )
+        self.assertEqual( loss, 0 )
+
+    def testNameWithoutNumber( self ):
+        "A name without a number gets an id from a hash of the name"
+        net = Containernet( controller=None )
+        s = net.addSwitch( 'br-lan', cls=OVSBridge )
+        net.stop()
+        self.assertEqual( s.dpid, sha( 'br-lan' ) )
+
+    def testExplicitSame( self ):
+        "Two switches with the same explicit dpid raise an exception"
+        net = Containernet( controller=None )
+        net.addSwitch( 'sa', cls=OVSBridge, dpid='5' )
+        with self.assertRaises( Exception ) as cm:
+            net.addSwitch( 'sb', cls=OVSBridge, dpid='0:5' )
+        net.stop()
+        self.assertIn( 'dpid 0000000000000005 of the switch sa',
+                       str( cm.exception ) )
+        self.assertNotIn( 'sb', net )
 
 
 if __name__ == '__main__':

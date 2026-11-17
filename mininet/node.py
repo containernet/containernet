@@ -36,6 +36,7 @@ RemoteController: a remote controller node, which may use any
     created or managed by Mininet.
 """
 import errno
+import hashlib
 import os
 import pty
 import re
@@ -1406,7 +1407,8 @@ class Switch( Node ):
     dpidLen = 16  # digits in dpid passed to switch
 
     def __init__( self, name, dpid=None, opts='', listenPort=None, **params):
-        """dpid: dpid hex string (or None to derive from name, e.g. s1 -> 1)
+        """dpid: dpid hex string (or None to derive from name, e.g. s1 -> 1,
+                 a name without a number gives hashDpid())
            opts: additional switch options
            listenPort: port to listen on for dpctl connections"""
         if len( name ) > IFNAMELEN:
@@ -1433,14 +1435,16 @@ class Switch( Node ):
         else:
             # Use hex of the first number in the switch name
             nums = re.findall( r'\d+', self.name )
-            if nums:
-                dpid = hex( int( nums[ 0 ] ) )[ 2: ]
-            else:
-                self.terminate()  # Python 3.6 crash workaround
-                raise Exception( 'Unable to derive default datapath ID - '
-                                 'please either specify a dpid or use a '
-                                 'canonical switch name such as s23.' )
+            dpid = hex( int( nums[ 0 ] ) )[ 2: ] if nums else ''
+            if not dpid or len( dpid ) > self.dpidLen:
+                dpid = self.hashDpid()
         return '0' * ( self.dpidLen - len( dpid ) ) + dpid
+
+    def hashDpid( self, n=0 ):
+        """Return a dpid from the switch name: the first 16 hex digits of
+           the SHA-256 of the name, or of name/n for n > 0"""
+        key = '%s/%d' % ( self.name, n ) if n else self.name
+        return hashlib.sha256( key.encode() ).hexdigest()[ :self.dpidLen ]
 
     def defaultIntf( self ):
         "Return control interface"

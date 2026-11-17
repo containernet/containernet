@@ -276,12 +276,26 @@ class Mininet:
            name: name of switch to add
            cls: custom switch class/constructor (optional)
            returns: added switch
-           side effect: increments listenPort ivar ."""
+           side effect: increments listenPort ivar .
+           A derived dpid that another switch has becomes a hash of the
+           name, an explicit one raises an exception."""
         defaults = { 'listenPort': self.listenPort, 'inNamespace': False }
         defaults.update( params )
         if not cls:
             cls = self.switch
         sw = cls( name, **defaults )
+        # Two switches of the network never share a datapath id
+        others = { int( s.dpid, 16 ): s for s in self.switches }
+        n = 0
+        while int( sw.dpid, 16 ) in others:
+            if params.get( 'dpid' ):
+                sw.terminate()
+                raise Exception( 'addSwitch: %s has the dpid %s of the switch '
+                                 '%s' % ( name, sw.dpid,
+                                          others[ int( sw.dpid, 16 ) ] ) )
+            # A derived id: the next id from the hash of the name
+            sw.dpid = sw.hashDpid( n )
+            n += 1
         if self.listenPort:
             self.listenPort += 1
         self.switches.append( sw )
