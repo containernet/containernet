@@ -3,7 +3,6 @@ Terminal creation and cleanup.
 Utility functions to run a terminal (connected via socat(1)) on each host.
 
 Requires socat(1) and xterm(1).
-Optionally uses gnome-terminal.
 """
 
 from os import environ
@@ -47,14 +46,13 @@ def makeTerm( node, title='Node', term='xterm', display=None, cmd='bash'):
     """Create an X11 tunnel to the node and start up a terminal.
        node: Node object
        title: base title
-       term: 'xterm' or 'gterm'
+       term: 'xterm'
        returns: two Popen objects, tunnel and terminal"""
     title = '"%s: %s"' % ( title, node.name )
     if not node.inNamespace:
         title += ' (root)'
     cmds = {
-        'xterm': [ 'xterm', '-title', title, '-display' ],
-        'gterm': [ 'gnome-terminal', '--title', title, '--display' ]
+        'xterm': [ 'xterm', '-title', title, '-display' ]
     }
     if term not in cmds:
         error( 'invalid terminal type: %s' % term )

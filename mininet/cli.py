@@ -149,7 +149,7 @@ class CLI( Cmd ):
         'Some character-oriented interactive commands require\n'
         'noecho:\n'
         '  containernet> noecho h2 vi foo.py\n'
-        'However, starting up an xterm/gterm is generally better:\n'
+        'However, starting up an xterm is generally better:\n'
         '  containernet> xterm h2\n\n'
     )
 
@@ -314,11 +314,6 @@ class CLI( Cmd ):
             node = self.mn[ args[ 0 ] ]
             cmd = args[ 1: ]
             self.mn.terms += runX11( node, cmd )
-
-    def do_gterm( self, line ):
-        """Spawn gnome-terminal(s) for the given node(s).
-           Usage: gterm node1 node2 ..."""
-        self.do_xterm( line, term='gterm' )
 
     def do_exit( self, _line ):
         "Exit"
