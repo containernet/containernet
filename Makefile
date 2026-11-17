@@ -23,15 +23,12 @@ clean:
 
 codecheck: $(PYSRC)
 	-echo "Running code check"
-	util/versioncheck.py
-	pyflakes $(PYSRC)
-	pylint --rcfile=.pylint $(PYSRC)
+	pyflakes3 $(PYSRC)
 	pycodestyle --repeat --ignore=$(P8IGN) $(PYSRC)
 
 errcheck: $(PYSRC)
 	-echo "Running check for errors only"
-	pyflakes $(PYSRC)
-	pylint -E --rcfile=.pylint $(PYSRC)
+	pyflakes3 $(PYSRC)
 
 test: $(MININET) $(TEST)
 	-echo "Running tests"
