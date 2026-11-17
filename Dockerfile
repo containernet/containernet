@@ -16,7 +16,7 @@ ENV VIRTUAL_ENV=/opt/venv
 RUN python3 -m venv $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 # The playbook installed mnexec. The man page of mn needs the packages of pip.
-RUN pip install . && make install-manpages
+RUN pip install ".[test]" && make install-manpages
 
 # tell containernet that it runs in a container
 ENV CONTAINERNET_NESTED=1

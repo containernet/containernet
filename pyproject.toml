@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools", "pyyaml", "docker"]
+requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,15 +10,7 @@ authors = [
 ]
 description = "Mininet fork that adds Container support."
 dependencies = [
-    "setuptools",
-    "urllib3",
     "docker",
-    "pytest",
-    "pyyaml",
-    "tcconfig",
-    "backports.ssl-match-hostname",
-    "pexpect",
-    "aiofiles",
 ]
 license = { text = "BSD" }
 keywords = ["networking", "emulator", "protocol", "Internet", "OpenFlow", "SDN"]
@@ -30,6 +22,9 @@ classifiers = [
     "Topic :: System :: Emulators",
 ]
 readme = "README.md"
+
+[project.optional-dependencies]
+test = ["pytest", "pexpect"]
 
 [project.scripts]
 mn = "mininet.mn:main"
