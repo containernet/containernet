@@ -28,7 +28,6 @@ import re
 
 from mininet.log import info, error, debug
 from mininet.util import makeIntfPair
-import mininet.node
 
 # Make pylint happy:
 # pylint: disable=too-many-arguments
@@ -231,7 +230,9 @@ class Intf:
 
         # Remove the port of a running OVS switch. A stopped switch
         # has no bridge.
-        if ( isinstance( self.node, mininet.node.OVSSwitch ) and
+        # pylint: disable=import-outside-toplevel,cyclic-import
+        from mininet.node import OVSSwitch
+        if ( isinstance( self.node, OVSSwitch ) and
              self.node.started ):
             self.node.detach(self)
 
