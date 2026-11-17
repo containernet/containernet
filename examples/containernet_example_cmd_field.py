@@ -14,7 +14,7 @@ info('*** Adding controller\n')
 net.addController('c0')
 info('*** Adding docker containers\n')
 # normal container without CMD
-d1 = net.addDocker('d1', ip='10.0.0.251', dimage="ubuntu:trusty")
+d1 = net.addDocker('d1', ip='10.0.0.251', dimage="containernet_example:debian13")
 # HTTPD container with CMD that starts httpd in foreground
 d2 = net.addDocker('d2', ip='10.0.0.252', dimage="httpd:latest")
 info('*** Adding switches\n')
