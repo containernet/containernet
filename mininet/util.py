@@ -193,8 +193,11 @@ def makeIntfPair( intf1, intf2, addr1=None, addr2=None, node1=None, node2=None,
         raise Exception( "Error creating interface pair (%s,%s): %s " %
                          ( intf1, intf2, cmdOutput ) )
     # second: move both endpoints into the corresponding namespaces
-    moveIntf( intf1, node1, runCmd=runCmd or quietRun )
-    moveIntf( intf2, node2, runCmd=runCmd or quietRun )
+    # (without a node, the endpoint stays in the default namespace)
+    if node1 is not None:
+        moveIntf( intf1, node1, runCmd=runCmd or quietRun )
+    if node2 is not None:
+        moveIntf( intf2, node2, runCmd=runCmd or quietRun )
 
 def retry( retries, delaySecs, fn, *args, **keywords ):
     """Try something several times before giving up.

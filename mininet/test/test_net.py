@@ -27,6 +27,16 @@ class testNet( unittest.TestCase ):
         signal.alarm( 0 )
         cleanup()
 
+    def testLinkNotFast( self ):
+        "addLink() with fast=False makes a link that works"
+        net = Mininet( controller=None )
+        h1, h2 = net.addHost( 'h1' ), net.addHost( 'h2' )
+        net.addLink( h1, h2, fast=False )
+        net.start()
+        loss = net.ping( [ h1, h2 ] )
+        net.stop()
+        self.assertEqual( loss, 0 )
+
     def testIntfIfconfig( self ):
         "The old Mininet name Intf.ifconfig() sets a link down and up"
         net = Mininet( controller=None )
