@@ -173,11 +173,11 @@
         chdir: "{{ playbook_dir | dirname }}"
       changed_when: true
 
-    - name: Pull the ubuntu:trusty image for the Containernet examples
+    - name: Build the example image containernet_example:debian13 for the tests and the examples
       ansible.builtin.command:
-        cmd: docker pull ubuntu:trusty
-      register: docker_pull
-      changed_when: "'Downloaded newer image' in docker_pull.stdout"
+        cmd: docker build -t containernet_example:debian13 -f Dockerfile.debian13 .
+        chdir: "{{ playbook_dir | dirname }}/examples/example-containers"
+      changed_when: true
       tags:
         - notindocker
         - nopull

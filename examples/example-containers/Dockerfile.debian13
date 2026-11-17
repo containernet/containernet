@@ -1,0 +1,14 @@
+FROM debian:13
+
+# net-tools: Containernet still sets the address of a Docker host with ifconfig.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    dnsmasq \
+    iperf \
+    iproute2 \
+    iputils-ping \
+    net-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+CMD /bin/bash

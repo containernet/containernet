@@ -35,7 +35,7 @@ class TreeTopo( Topo ):
 class ContainerTreeTopo( Topo ):
     "Topology for a container tree network with a given depth and fanout."
 
-    def build( self, depth=1, fanout=2, dimage="ubuntu:trusty" ):
+    def build( self, depth=1, fanout=2, dimage="containernet_example:debian13" ):
         # Numbering:  h1..N, s1..M
         self.hostNum = 1
         self.switchNum = 1
@@ -64,7 +64,7 @@ def TreeNet( depth=1, fanout=2, **kwargs ):
     return Mininet( topo, **kwargs )
 
 
-def TreeContainerNet( depth=1, fanout=2, dimage="ubuntu:trusty", **kwargs ):
+def TreeContainerNet( depth=1, fanout=2, dimage="containernet_example:debian13", **kwargs ):
     "Convenience function for creating tree networks with Docker."
     topo = ContainerTreeTopo( depth, fanout, dimage )
     return Containernet( topo=topo, **kwargs )
