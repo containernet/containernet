@@ -8,7 +8,7 @@ from mininet.net import Mininet
 from mininet.link import TCIntf
 from mininet.node import CPULimitedHost
 from mininet.topolib import TreeTopo
-from mininet.util import custom, quietRun
+from mininet.util import custom
 from mininet.log import setLogLevel, info
 from mininet.clean import cleanup
 
@@ -24,16 +24,8 @@ def limit( bw=10, cpu=.1 ):
        cpu: cpu limit as fraction of overall CPU time"""
     intf = custom( TCIntf, bw=bw )
     myTopo = TreeTopo( depth=1, fanout=2 )
-    for sched in 'rt', 'cfs':
+    for sched in [ 'cfs' ]:
         info( '*** Testing with', sched, 'bandwidth limiting\n' )
-        if sched == 'rt':
-            release = quietRun( 'uname -r' ).strip('\r\n')
-            output = quietRun( 'grep CONFIG_RT_GROUP_SCHED /boot/config-%s'
-                               % release )
-            if output == '# CONFIG_RT_GROUP_SCHED is not set\n':
-                info( '*** RT Scheduler is not enabled in your kernel. '
-                      'Skipping this test\n' )
-                continue
         host = custom( CPULimitedHost, sched=sched, cpu=cpu )
         try:
             net = Mininet( topo=myTopo, intf=intf, host=host,

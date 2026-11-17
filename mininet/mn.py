@@ -60,7 +60,6 @@ SWITCHES = { 'ovs': OVSSwitch,
 
 HOSTDEF = 'proc'
 HOSTS = { 'proc': Host,
-          'rt': specialClass( CPULimitedHost, defaults=dict( sched='rt' ) ),
           'cfs': specialClass( CPULimitedHost, defaults=dict( sched='cfs' ) ) }
 
 CONTROLLERDEF = 'default'
@@ -226,7 +225,6 @@ class MininetRunner( object ):
         addDictOption( opts, CONTROLLERS, [], 'controller', action='append' )
         addDictOption( opts, LINKS, LINKDEF, 'link' )
         addDictOption( opts, TOPOS, TOPODEF, 'topo' )
-
         opts.add_option( '--clean', '-c', action='store_true',
                          default=False, help='clean and exit' )
         opts.add_option( '--custom', action='callback',
@@ -258,7 +256,7 @@ class MininetRunner( object ):
                          help='CLI script to run after tests' )
         opts.add_option( '--pin', action='store_true',
                          default=False, help="pin hosts to CPU cores "
-                         "(requires --host cfs or --host rt)" )
+                         "(requires --host cfs)" )
         opts.add_option( '--nat', action='callback', callback=self.setNat,
                          help="[option=val...] adds a NAT to the topology that"
                          " connects Mininet hosts to the physical network."

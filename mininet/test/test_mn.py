@@ -12,7 +12,7 @@ import unittest
 # The choices of each option of mn
 CHOICES = {
     'switch': 'default lxbr ovs ovsbr ovsk',
-    'host': 'cfs proc rt',
+    'host': 'cfs proc',
     'controller': 'default none ovsc remote',
     'link': 'default ovs tc',
     'topo': 'linear minimal reversed single torus tree',

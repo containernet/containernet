@@ -521,21 +521,10 @@ def fixLimits():
 
 
 def mountCgroups():
-    """Make sure cgroups file system is mounted
-       returns: 'cgroup2' (unified hierarchy) or 'cgroup' (v1)"""
-    mounts = quietRun( 'grep cgroup /proc/mounts' )
+    "Make sure the cgroup v2 file system is mounted"
     cgdir = '/sys/fs/cgroup'
-    csdir = cgdir + '/cpuset'
-    if '%s cgroup2 ' % cgdir in mounts:
-        return 'cgroup2'
-    if (('cgroup %s' % cgdir not in mounts and
-            'cgroups %s' % cgdir not in mounts)):
-        # You may be here because the cgroup_parent of your nodes is wrong
-        raise Exception( "cgroups not mounted on " + cgdir )
-    if 'cpuset %s' % csdir not in mounts:
-        errRun( 'mkdir -p ' + csdir )
-        errRun( 'mount -t cgroup -ocpuset cpuset ' + csdir )
-    return 'cgroup'
+    if '%s cgroup2 ' % cgdir not in quietRun( 'grep cgroup /proc/mounts' ):
+        raise Exception( "cgroup v2 not mounted on " + cgdir )
 
 def natural( text ):
     "To sort sanely/alphabetically: sorted( l, key=natural )"

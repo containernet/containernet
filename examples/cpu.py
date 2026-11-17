@@ -43,7 +43,7 @@ def bwtest( cpuLimits, period_us=100000, seconds=10 ):
 
     results = {}
 
-    for sched in 'rt', 'cfs':
+    for sched in [ 'cfs' ]:
         info( '*** Testing with', sched, 'bandwidth limiting\n' )
         for cpu in cpuLimits:
             # cpu is the cpu fraction for all hosts, so we divide

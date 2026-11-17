@@ -16,7 +16,7 @@ Host: a virtual host. By default, a host is simply a shell; commands
     directories.
 
 CPULimitedHost: a virtual host whose CPU bandwidth is limited by
-    RT or CFS bandwidth limiting.
+    CFS bandwidth limiting.
 
 Switch: superclass for switch nodes.
 
@@ -1242,47 +1242,21 @@ class CPULimitedHost( Host ):
         # Initialize class if necessary
         if not CPULimitedHost.inited:
             CPULimitedHost.init()
-        # cgroup v2 has no cpuacct (cpu does the accounting) and no RT
-        # bandwidth control
-        cpu = 'cpu,cpuacct'
-        if self.cgversion == 'cgroup2':
-            if sched == 'rt':
-                raise Exception( "sched='rt' needs cgroup v1: cgroup v2"
-                                 " has no real-time CPU controller\n" )
-            cpu = 'cpu'
+        if sched != 'cfs':
+            raise Exception( "sched=%r: CPULimitedHost has only"
+                             " sched='cfs'\n" % sched )
         Host.__init__( self, name, **kwargs )
         # Create a cgroup and move shell into it
-        self.cgroup = cpu + ',cpuset:/' + self.name
+        self.cgroup = 'cpu,cpuset:/' + self.name
         errFail( 'cgcreate -g ' + self.cgroup )
         # We don't add ourselves to a cpuset because you must
         # specify the cpu and memory placement first
-        errFail( 'cgclassify -g %s:/%s %s' % ( cpu, self.name, self.pid ) )
-        # BL: Setting the correct period/quota is tricky, particularly
-        # for RT. RT allows very small quotas, but the overhead
-        # seems to be high. CFS has a mininimum quota of 1 ms, but
+        errFail( 'cgclassify -g cpu:/%s %s' % ( self.name, self.pid ) )
+        # BL: Setting the correct period/quota is tricky.
+        # CFS has a mininimum quota of 1 ms, but
         # still does better with larger period values.
         self.period_us = kwargs.get( 'period_us', 100000 )
         self.sched = sched
-        if sched == 'rt':
-            self.checkRtGroupSched()
-            self.rtprio = 20
-
-    def cgroupSet( self, param, value, resource='cpu' ):
-        "Set a cgroup parameter and return its value"
-        cmd = 'cgset -r %s.%s=%s /%s' % (
-            resource, param, value, self.name )
-        quietRun( cmd )
-        nvalue = int( self.cgroupGet( param, resource ) )
-        if nvalue != value:
-            error( '*** error: cgroupSet: %s set to %s instead of %s\n'
-                   % ( param, nvalue, value ) )
-        return nvalue
-
-    def cgroupGet( self, param, resource='cpu' ):
-        "Return value of cgroup parameter"
-        cmd = 'cgget -r %s.%s /%s' % (
-            resource, param, self.name )
-        return int( quietRun( cmd ).split()[ -1 ] )
 
     def cgroupDel( self ):
         "Clean up our cgroup"
@@ -1296,21 +1270,11 @@ class CPULimitedHost( Host ):
         """Return a Popen() object in node's namespace
            args: Popen() args, single list, or string
            kwargs: Popen() keyword args"""
-        # Tell mnexec to execute command in our cgroup
-        mncmd = [ 'mnexec', '-g', self.name, '-da', str( self.pid ) ]
-        if self.cgversion == 'cgroup2':
-            # mnexec -g only knows cgroup v1, so let cgexec do it
-            mncmd = [ 'cgexec', '-g', 'cpu:/' + self.name,
-                      'mnexec', '-da', str( self.pid ) ]
+        # Execute the command in our cgroup.
+        # mnexec -g only knows cgroup v1, so let cgexec do it
+        mncmd = [ 'cgexec', '-g', 'cpu:/' + self.name,
+                  'mnexec', '-da', str( self.pid ) ]
         mncmd = kwargs.pop( 'mncmd', mncmd )
-        # if our cgroup is not given any cpu time,
-        # we cannot assign the RR Scheduler.
-        if self.sched == 'rt':
-            if int( self.cgroupGet( 'rt_runtime_us', 'cpu' ) ) <= 0:
-                mncmd += [ '-r', str( self.rtprio ) ]
-            else:
-                debug( '*** error: not enough cpu time available for %s.' %
-                       self.name, 'Using cfs scheduler for subprocess\n' )
         return Host.popen( self, *args, mncmd=mncmd, **kwargs )
 
     def cleanup( self ):
@@ -1318,41 +1282,8 @@ class CPULimitedHost( Host ):
         super( CPULimitedHost, self ).cleanup()
         retry( retries=3, delaySecs=.1, fn=self.cgroupDel )
 
-    _rtGroupSched = False   # internal class var: Is CONFIG_RT_GROUP_SCHED set?
-
-    @classmethod
-    def checkRtGroupSched( cls ):
-        "Check (Ubuntu,Debian) kernel config for CONFIG_RT_GROUP_SCHED for RT"
-        if not cls._rtGroupSched:
-            release = quietRun( 'uname -r' ).strip('\r\n')
-            output = quietRun( 'grep CONFIG_RT_GROUP_SCHED /boot/config-%s' %
-                               release )
-            if output == '# CONFIG_RT_GROUP_SCHED is not set\n':
-                error( '\n*** error: please enable RT_GROUP_SCHED '
-                       'in your kernel\n' )
-                exit( 1 )
-            cls._rtGroupSched = True
-
-    def chrt( self ):
-        "Set RT scheduling priority"
-        quietRun( 'chrt -p %s %s' % ( self.rtprio, self.pid ) )
-        result = quietRun( 'chrt -p %s' % self.pid )
-        firstline = result.split( '\n' )[ 0 ]
-        lastword = firstline.split( ' ' )[ -1 ]
-        if lastword != 'SCHED_RR':
-            error( '*** error: could not assign SCHED_RR to %s\n' % self.name )
-        return lastword
-
-    def rtInfo( self, f ):
-        "Internal method: return parameters for RT bandwidth"
-        pstr, qstr = 'rt_period_us', 'rt_runtime_us'
-        # RT uses wall clock time for period and quota
-        quota = int( self.period_us * f )
-        return pstr, qstr, self.period_us, quota
-
     def cfsInfo( self, f ):
         "Internal method: return parameters for CFS bandwidth"
-        pstr, qstr = 'cfs_period_us', 'cfs_quota_us'
         # CFS uses wall clock time for period and CPU time for quota.
         quota = int( self.period_us * f * numCores() )
         period = self.period_us
@@ -1363,7 +1294,7 @@ class CPULimitedHost( Host ):
         # Reset to unlimited on negative quota
         if quota < 0:
             quota = -1
-        return pstr, qstr, period, quota
+        return period, quota
 
     # BL comment:
     # This may not be the right API,
@@ -1377,41 +1308,24 @@ class CPULimitedHost( Host ):
     def setCPUFrac( self, f, sched=None ):
         """Set overall CPU fraction for this host
            f: CPU bandwidth limit (positive fraction, or -1 for cfs unlimited)
-           sched: 'rt' or 'cfs'
-           Note 'cfs' requires CONFIG_CFS_BANDWIDTH,
-           and 'rt' requires CONFIG_RT_GROUP_SCHED"""
+           sched: 'cfs'
+           Note 'cfs' requires CONFIG_CFS_BANDWIDTH"""
         if not sched:
             sched = self.sched
-        if sched == 'rt':
-            if self.cgversion == 'cgroup2':
-                raise Exception( "sched='rt' needs cgroup v1: cgroup v2"
-                                 " has no real-time CPU controller\n" )
-            if not f or f < 0:
-                raise Exception( 'Please set a positive CPU fraction'
-                                 ' for sched=rt\n' )
-            pstr, qstr, period, quota = self.rtInfo( f )
-        elif sched == 'cfs':
-            pstr, qstr, period, quota = self.cfsInfo( f )
-        else:
-            return
-        # Set cgroup's period and quota
-        if self.cgversion == 'cgroup2':
-            # cgroup v2 has both in cpu.max: '<quota> <period>', where
-            # quota 'max' means unlimited
-            value = '%s %s' % ( 'max' if quota < 0 else quota, period )
-            quietRun( [ 'cgset', '-r', 'cpu.max=' + value, '/' + self.name ] )
-            nvalue = quietRun( 'cgget -n -v -r cpu.max /' + self.name ).strip()
-            if nvalue != value:
-                error( '*** error: setCPUFrac: cpu.max set to %s'
-                       ' instead of %s\n' % ( nvalue, value ) )
-            setQuota, setPeriod = [ -1 if v == 'max' else int( v )
-                                    for v in nvalue.split() ]
-        else:
-            setPeriod = self.cgroupSet( pstr, period )
-            setQuota = self.cgroupSet( qstr, quota )
-        if sched == 'rt':
-            # Set RT priority if necessary
-            sched = self.chrt()
+        if sched != 'cfs':
+            raise Exception( "sched=%r: CPULimitedHost has only"
+                             " sched='cfs'\n" % sched )
+        period, quota = self.cfsInfo( f )
+        # Set cgroup's period and quota: cgroup v2 has both in cpu.max:
+        # '<quota> <period>', where quota 'max' means unlimited
+        value = '%s %s' % ( 'max' if quota < 0 else quota, period )
+        quietRun( [ 'cgset', '-r', 'cpu.max=' + value, '/' + self.name ] )
+        nvalue = quietRun( 'cgget -n -v -r cpu.max /' + self.name ).strip()
+        if nvalue != value:
+            error( '*** error: setCPUFrac: cpu.max set to %s'
+                   ' instead of %s\n' % ( nvalue, value ) )
+        setQuota, setPeriod = [ -1 if v == 'max' else int( v )
+                                for v in nvalue.split() ]
         info( '(%s %d/%dus) ' % ( sched, setQuota, setPeriod ) )
 
     def setCPUs( self, cores, mems=0 ):
@@ -1447,12 +1361,11 @@ class CPULimitedHost( Host ):
         return r
 
     inited = False
-    cgversion = 'cgroup'
 
     @classmethod
     def init( cls ):
         "Initialization for CPULimitedHost class"
-        cls.cgversion = mountCgroups()
+        mountCgroups()
         cls.inited = True
 
 

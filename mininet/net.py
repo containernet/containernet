@@ -954,14 +954,10 @@ class Mininet( object ):
 
         def cpuUsage( host ):
             "Return the CPU time of host's cgroup in ns"
-            if host.cgversion == 'cgroup2':
-                with open( '/sys/fs/cgroup/%s/cpu.stat' % host, 'r' ) as f:
-                    stat = dict( line.split() for line in f )
-                # usage_usec is in us
-                return float( stat[ 'usage_usec' ] ) * 1000
-            with open( '/sys/fs/cgroup/cpuacct/%s/cpuacct.usage' %
-                       host, 'r' ) as f:
-                return float( f.read() )
+            with open( '/sys/fs/cgroup/%s/cpu.stat' % host, 'r' ) as f:
+                stat = dict( line.split() for line in f )
+            # usage_usec is in us
+            return float( stat[ 'usage_usec' ] ) * 1000
 
         # get the initial cpu time for each host
         for host in hosts:
