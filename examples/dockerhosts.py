@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 
 """
 This example shows how to create a simple network and
@@ -10,7 +10,6 @@ from mininet.net import Containernet
 from mininet.node import Controller, Docker, OVSSwitch
 from mininet.cli import CLI
 from mininet.log import setLogLevel, info
-from mininet.link import TCLink, Link
 
 
 def topology():
@@ -32,7 +31,7 @@ def topology():
     d3 = net.addHost(
         'd3', ip='11.0.0.253', cls=Docker, dimage="containernet_example:debian13", cpu_shares=20)
     # using advanced features like volumes and exposed ports
-    d5 = net.addDocker('d5', dimage="containernet_example:debian13", volumes=["/:/mnt/vol1:rw"], ports=[9999], port_bindings={9999:9999}, publish_all_ports=True)
+    net.addDocker('d5', dimage="containernet_example:debian13", volumes=["/:/mnt/vol1:rw"], ports=[9999], port_bindings={9999: 9999}, publish_all_ports=True)
 
     info('*** Adding switch\n')
     s1 = net.addSwitch('s1')
@@ -45,7 +44,7 @@ def topology():
     net.addLink(h2, s2)
     net.addLink(d2, s2)
     net.addLink(s1, s2)
-    #net.addLink(s1, s2, cls=TCLink, delay="100ms", bw=1, loss=10)
+    # net.addLink(s1, s2, cls=TCLink, delay="100ms", bw=1, loss=10)
     # try to add a second interface to a docker container
     net.addLink(d2, s3, params1={"ip": "11.0.0.254/8"})
     net.addLink(d3, s3)
@@ -64,7 +63,7 @@ def topology():
     # we have to specify a manual ip when we add a link at runtime
     net.addLink(d4, s1, params1={"ip": "10.0.0.254/8"})
     # other options to do this
-    #d4.setIP("10.0.0.254")
+    # d4.setIP("10.0.0.254")
 
     # if this ping keeps failing, use some waiting
     # time.sleep(2)
@@ -76,6 +75,7 @@ def topology():
 
     info('*** Stopping network')
     net.stop()
+
 
 if __name__ == '__main__':
     setLogLevel('info')

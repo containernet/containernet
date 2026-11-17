@@ -2,7 +2,6 @@
 
 import logging
 from logging import Logger
-import types
 
 
 # Create a new loglevel, 'CLI info', which enables a Mininet user to see only
@@ -44,13 +43,7 @@ class StreamHandlerNoNewline( logging.StreamHandler ):
         try:
             msg = self.format( record )
             fs = '%s'  # was '%s\n'
-            if not hasattr( types, 'UnicodeType' ):  # if no unicode support...
-                self.stream.write( fs % msg )
-            else:
-                try:
-                    self.stream.write( fs % msg )
-                except UnicodeError:
-                    self.stream.write( fs % msg.encode( 'UTF-8' ) )
+            self.stream.write( fs % msg )
             self.flush()
         except ( KeyboardInterrupt, SystemExit ):
             raise
@@ -149,7 +142,7 @@ def makeListCompatible( fn ):
     """Return a new function allowing fn( 'a 1 b' ) to be called as
        newfn( 'a', 1, 'b' )"""
 
-    def newfn( *args,  **kwargs):
+    def newfn( *args, **kwargs):
         "Generated function. Closure-ish."
         # Add stacklevel argument, or all linenos will point to
         # this function

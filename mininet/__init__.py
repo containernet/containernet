@@ -8,7 +8,7 @@ import os
 # Without PATH, use the default of the shells, which has /usr/local/bin.
 _path = os.environ.get(
     'PATH', '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
-    ).split( os.pathsep )
+).split( os.pathsep )
 os.environ[ 'PATH' ] = os.pathsep.join(
     _path + [ d for d in ( '/usr/local/sbin', '/usr/sbin', '/sbin' )
               if d not in _path ] )

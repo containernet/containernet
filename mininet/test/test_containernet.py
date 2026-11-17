@@ -357,7 +357,7 @@ class testContainernetDynamicTopologies( simpleTestTopology ):
         self.assertTrue(len(self.getContainernetContainers()) == 0)
         self.assertTrue(len(self.net.hosts) == 1)
         self.assertTrue(len(self.net.links) == 1)
-        ### add some containers: d0, d1, d2, d3
+        # add some containers: d0, d1, d2, d3
         d0 = self.net.addDocker('d0', dimage="containernet_example:debian13")
         self.net.addLink(d0, self.s[0], params1={"ip": "10.0.0.200/8"})
         d1 = self.net.addDocker('d1', dimage="containernet_example:debian13")
@@ -375,7 +375,7 @@ class testContainernetDynamicTopologies( simpleTestTopology ):
         self.assertTrue(self.net.ping([self.h[0]], manualdestip="10.0.0.201") <= 0.0)
         self.assertTrue(self.net.ping([self.h[0]], manualdestip="10.0.0.202") <= 0.0)
         self.assertTrue(self.net.ping([self.h[0]], manualdestip="10.0.0.203") <= 0.0)
-        ### remove d0, d1
+        # remove d0, d1
         self.net.removeLink(node1=d0, node2=self.s[0])
         self.net.removeDocker(d0)
         self.net.removeLink(node1=d1, node2=self.s[0])
@@ -389,7 +389,7 @@ class testContainernetDynamicTopologies( simpleTestTopology ):
                [self.h[0]], manualdestip="10.0.0.200", timeout=1) >= 100.0)
         self.assertTrue(self.net.ping(
                [self.h[0]], manualdestip="10.0.0.201", timeout=1) >= 100.0)
-        ### add container: d4
+        # add container: d4
         d4 = self.net.addDocker('d4', dimage="containernet_example:debian13")
         self.net.addLink(d4, self.s[0], params1={"ip": "10.0.0.204/8"})
         # check number of running docker containers
@@ -398,7 +398,7 @@ class testContainernetDynamicTopologies( simpleTestTopology ):
         self.assertTrue(len(self.net.links) == 4)
         # check connectivity by using ping
         self.assertTrue(self.net.ping([self.h[0]], manualdestip="10.0.0.204") <= 0.0)
-        ### remove all containers
+        # remove all containers
         self.net.removeLink(node1=d2, node2=self.s[0])
         self.net.removeDocker(d2)
         self.net.removeLink(node1=d3, node2=self.s[0])
@@ -601,7 +601,7 @@ class testContainernetContainerResourceLimitAPI( simpleTestTopology ):
             mem_limit=132182016)
         d1 = self.net.addDocker(
             'd1', ip='10.0.0.2', dimage="containernet_example:debian13",
-            )
+        )
         # setup links (we always need one connection to suppress warnings)
         self.net.addLink(d0, self.s[0])
         self.net.addLink(d1, self.s[0])

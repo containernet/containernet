@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 """
 Mininet runner
@@ -18,12 +18,6 @@ import time
 
 from optparse import OptionParser  # pylint: disable=deprecated-module
 from sys import exit  # pylint: disable=redefined-builtin
-
-# Fix setuptools' evil madness, and open up (more?) security holes
-if 'PYTHONPATH'  in os.environ:
-    sys.path = os.environ[ 'PYTHONPATH' ].split( ':' ) + sys.path
-
-# pylint: disable=wrong-import-position
 
 from mininet.clean import cleanup
 import mininet.cli
@@ -93,6 +87,7 @@ def nullTest( _net ):
     "Null 'test' (does nothing)"
     pass
 
+
 TESTS.update( all=allTest, none=nullTest, build=nullTest )
 
 # Map to alternate spellings of Mininet() methods
@@ -142,7 +137,7 @@ def version( *_args ):
     exit()
 
 
-class MininetRunner( object ):
+class MininetRunner:
     "Build, setup, and run Mininet."
 
     def __init__( self ):
@@ -397,6 +392,7 @@ def main():
         stackTrace = traceback.format_exc()
         debug( stackTrace + "\n" )
         cleanup()
+
 
 if __name__ == "__main__":
     main()

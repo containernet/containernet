@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 """
 This topology is used to test the compatibility of different Docker images.
 The images to be tested can be found in 'examples/example-containers'.
@@ -7,7 +7,6 @@ They are build with 'sudo ./build.sh'
 from mininet.net import Containernet
 from mininet.node import Controller
 from mininet.cli import CLI
-from mininet.link import TCLink
 from mininet.log import info, setLogLevel
 setLogLevel('info')
 
@@ -40,4 +39,3 @@ CLI(net)
 
 info('*** Stopping network')
 net.stop()
-

@@ -105,7 +105,7 @@ CONTAINERNET_VERSION = "3.0"
 # so it can be removed at a later time
 SAP_PREFIX = 'sap.'
 
-class Mininet( object ):
+class Mininet:
     "Network emulation with hosts spawned in network namespaces."
 
     # pylint: disable=too-many-arguments
@@ -240,7 +240,7 @@ class Mininet( object ):
             name = name.name  # if we get a host object
         try:
             h = self.get(name)
-        except:
+        except Exception:
             error("Host: %s not found. Cannot remove it.\n" % name)
             return False
         if h is not None:
@@ -444,19 +444,19 @@ class Mininet( object ):
                     and isinstance( node2, str )):
                 try:
                     node1 = self.get(node1)
-                except:
+                except Exception:
                     error("Host: %s not found.\n" % node1)
                 try:
                     node2 = self.get(node2)
-                except:
+                except Exception:
                     error("Host: %s not found.\n" % node2)
             # try to find link by nodes
-            for l in self.links:
-                if l.intf1.node == node1 and l.intf2.node == node2:
-                    link = l
+            for lk in self.links:
+                if lk.intf1.node == node1 and lk.intf2.node == node2:
+                    link = lk
                     break
-                if l.intf1.node == node2 and l.intf2.node == node1:
-                    link = l
+                if lk.intf1.node == node2 and lk.intf2.node == node1:
+                    link = lk
                     break
         if link is None:
             error("Couldn't find link to be removed.\n")
@@ -542,7 +542,7 @@ class Mininet( object ):
             # A bit ugly: add batch parameter if appropriate
             params = topo.nodeInfo( switchName)
             cls = params.get( 'cls', self.switch )
-            #if hasattr( cls, 'batchStartup' ):
+            # if hasattr( cls, 'batchStartup' ):
             #    params.setdefault( 'batch', True )
             self.addSwitch( switchName, **params )
             info( switchName + ' ' )
@@ -1050,7 +1050,6 @@ class Containernet( Mininet ):
         """
         return self.removeHost(name, **params)
 
-
     def addExtSAP(self, sapName, sapIP, dpid=None, **params):
         """
         Add an external Service Access Point, implemented as an OVSBridge
@@ -1061,7 +1060,7 @@ class Containernet( Mininet ):
         :return:
         """
         SAPswitch = self.addSwitch(sapName, cls=OVSBridge, prefix=SAP_PREFIX,
-                       dpid=dpid, ip=sapIP, **params)
+                                   dpid=dpid, ip=sapIP, **params)
         self.SAPswitches[sapName] = SAPswitch
 
         NAT = params.get('NAT', False)
@@ -1073,15 +1072,14 @@ class Containernet( Mininet ):
     def removeExtSAP(self, sapName):
         SAPswitch = self.SAPswitches.pop(sapName)
         info( 'stopping external SAP:' + SAPswitch.name + ' \n' )
-        for link in [ l for l in self.links
-                      if SAPswitch in ( l.intf1.node, l.intf2.node ) ]:
+        for link in [ lk for lk in self.links
+                      if SAPswitch in ( lk.intf1.node, lk.intf2.node ) ]:
             self.delLink( link )
         SAPswitch.stop()
         SAPswitch.terminate()
 
         if SAPswitch.params.get('NAT', False):
             self.removeSAPNAT(SAPswitch)
-
 
     def addSAPNAT(self, SAPSwitch):
         """
@@ -1110,7 +1108,6 @@ class Containernet( Mininet ):
 
         info("added SAP NAT rules for: {0} - {1}\n".format(SAPSwitch.name, SAPNet))
 
-
     def removeSAPNAT(self, SAPSwitch):
 
         SAPip = SAPSwitch.ip
@@ -1130,7 +1127,6 @@ class Containernet( Mininet ):
         p.communicate()
 
         info("remove SAP NAT rules for: {0} - {1}\n".format(SAPSwitch.name, SAPNet))
-
 
     def stop(self):
         super(Containernet, self).stop()

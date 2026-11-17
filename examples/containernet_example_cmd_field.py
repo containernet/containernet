@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 """
 Example to test the automated CMD field execution feature.
 """
@@ -35,4 +35,3 @@ net.stop()
 # Check if things are working:
 # 1. Containernet CLI containernet> works after startup
 # 2. docker container top mn.d2 shows the running httpd
-

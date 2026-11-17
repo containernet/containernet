@@ -60,7 +60,7 @@ from mininet.link import Link, Intf, TCIntf, OVSIntf
 # pylint: disable=too-many-arguments
 
 
-class Node( object ):
+class Node:
     """A virtual network node is simply a shell in a network namespace.
        We communicate with it using pipes."""
 
@@ -240,7 +240,7 @@ class Node( object ):
            size: maximum number of characters to return"""
         count = len( self.readbuf )
         if count < size:
-            data = os.read( self.stdout.fileno(), size - count ) # This line blocks if you try to reuse the shell
+            data = os.read( self.stdout.fileno(), size - count )  # This line blocks if you try to reuse the shell
             self.readbuf += self.decoder.decode( data )
         if size >= len( self.readbuf ):
             result = self.readbuf
@@ -327,7 +327,7 @@ class Node( object ):
             cmd += ' printf "\\001%d\\012" $! '
         elif printPid and not isShellBuiltin( cmd ):
             cmd = 'mnexec -p ' + cmd
-        #info('execute cmd: {0}'.format(cmd))
+        # info('execute cmd: {0}'.format(cmd))
         self.write( cmd + '\n' )
         self.lastPid = None
         self.waiting = True
@@ -734,7 +734,7 @@ class Docker ( Host ):
         self.dcmd = dcmd if dcmd is not None else "/bin/bash"
         self.dc = None  # pointer to the dict containing 'Id' and 'Warnings' keys of the container
         self.dcinfo = None
-        self.did = None # Id of running container
+        self.did = None  # Id of running container
         #  let's store our resource limits to have them available through the
         #  Mininet API later on
         defaults = { 'cpu_quota': None,
@@ -747,7 +747,7 @@ class Docker ( Host ):
                      'memswap_limit': None,
                      'environment': {},
                      'volumes': [],  # use ["/home/user1/:/mnt/vol2:rw"]
-                     'tmpfs': [], # use ["/home/vol1/:size=3G,uid=1000"]
+                     'tmpfs': [],  # use ["/home/vol1/:size=3G,uid=1000"]
                      'network_mode': None,
                      'publish_all_ports': True,
                      'port_bindings': {},
@@ -873,7 +873,7 @@ class Docker ( Host ):
             stdin_open=True,  # keep container open
             tty=True,  # allocate pseudo tty
             environment=self.environment,
-            #network_disabled=True,  # docker stats breaks if we disable the default network
+            # network_disabled=True,  # docker stats breaks if we disable the default network
             host_config=hc,
             ports=defaults['ports'],
             labels=['com.containernet'],
@@ -916,7 +916,7 @@ class Docker ( Host ):
             try:
                 cmd_field.remove(u'/bin/sh')
                 cmd_field.remove(u'-c')
-            except ValueError as ex:
+            except ValueError:
                 pass
             # we just add the entryp. commands to the beginning:
             cmd_field = entryp_field + cmd_field
@@ -978,7 +978,7 @@ class Docker ( Host ):
         # bash -i: force interactive
         # -s: pass $* to shell, and make process easy to find in ps
         # prompt is set to sentinel chr( 127 )
-        cmd = [ 'docker', 'exec', '-it',  '%s.%s' % ( self.dnameprefix, self.name ), 'env', 'PS1=' + chr( 127 ),
+        cmd = [ 'docker', 'exec', '-it', '%s.%s' % ( self.dnameprefix, self.name ), 'env', 'PS1=' + chr( 127 ),
                 'bash', '--norc', '--noediting', '-is', 'mininet:' + self.name ]
         # Spawn a shell subprocess in a pseudo-tty, to disable buffering
         # in the subprocess and insulate it from signals (e.g. SIGINT)
@@ -1023,7 +1023,7 @@ class Docker ( Host ):
             return
         try:
             self.dcli.remove_container(self.dc, force=True, v=True)
-        except docker.errors.APIError as e:
+        except docker.errors.APIError:
             warn("Warning: API error during container removal.\n")
 
         self.cleanup()
@@ -1084,7 +1084,7 @@ class Docker ( Host ):
         """Verify if container is alive"""
         container_list = self.dcli.containers(filters={"id": self.did, "status": "running"})
         if len(container_list) == 0:
-            return False;
+            return False
         return True
 
     def _check_image_exists(self, imagename=None, pullImage=False, _id=None):
@@ -1174,10 +1174,9 @@ class Docker ( Host ):
 
         self.resources.update(kwargs)
         # filter out None values to avoid errors
-        resources_filtered = {res:self.resources[res] for res in self.resources if self.resources[res] is not None}
+        resources_filtered = {res: self.resources[res] for res in self.resources if self.resources[res] is not None}
         info("{1}: update resources {0}\n".format(resources_filtered, self.name))
         self.dcli.update_container(self.dc, **resources_filtered)
-
 
     def updateCpuLimit(self, cpu_quota=None, cpu_period=-1, cpu_shares=-1, cores=None):
         """
@@ -1905,8 +1904,8 @@ def NullController( *_args, **_kwargs ):
 
 
 def parse_build_output(output):
-        output_str = ""
-        for line in output:
-            for item in line.values():
-                output_str += str(item)
-        return output_str
+    output_str = ""
+    for line in output:
+        for item in line.values():
+            output_str += str(item)
+    return output_str

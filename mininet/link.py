@@ -34,7 +34,7 @@ import mininet.node
 # pylint: disable=too-many-arguments
 
 
-class Intf( object ):
+class Intf:
 
     "Basic interface object that can configure itself."
 
@@ -424,7 +424,7 @@ class TCIntf( Intf ):
         return result
 
 
-class Link( object ):
+class Link:
 
     """A basic link is just a veth pair.
        Other types of links could be tunnels, link emulators, etc.."""

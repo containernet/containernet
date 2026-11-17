@@ -69,9 +69,10 @@ def makeTerm( node, title='Node', term='xterm', display=None, cmd='bash'):
             cmds[ term ].append(display)
         cmds[term].append('-e')
         from subprocess import Popen, PIPE
-        term = Popen( cmds[ term ] + 
-            [ 'env TERM=ansi docker exec -it %s.%s %s' % ( 
-            node.dnameprefix, node.name, cmd ) ], stdout=PIPE, stdin=PIPE, stderr=PIPE )
+        term = Popen( cmds[ term ] +
+                      [ 'env TERM=ansi docker exec -it %s.%s %s' % (
+                          node.dnameprefix, node.name, cmd ) ],
+                      stdout=PIPE, stdin=PIPE, stderr=PIPE )
         if term:
             return [ term ]
         # Failover alternative for Docker
@@ -81,7 +82,7 @@ def makeTerm( node, title='Node', term='xterm', display=None, cmd='bash'):
         # warn('Warning: Docker Exec Failed. Trying TCP Connection for Terminal\n')
         # pipe = node.popen( [ 'socat', 'TCP-LISTEN:%d,fork,reuseaddr' % port,
         #     'EXEC:\'%s\',pty,stderr,setsid,sigint,sane' % cmd ] );
-        # term = Popen( cmds[ term ] + 
+        # term = Popen( cmds[ term ] +
         #     [ 'socat FILE:`tty`,raw,echo=0 TCP:%s:%s' % (
         #      host, port ) ], stdout=PIPE, stdin=PIPE, stderr=PIPE )
         # return [ pipe, term ] if pipe else [ term ]

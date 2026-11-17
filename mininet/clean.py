@@ -10,11 +10,6 @@ It may also get rid of 'false positives', but hopefully
 nothing irreplaceable!
 """
 
-from __future__ import unicode_literals
-try:
-	from builtins import str
-except ImportError:
-	pass
 from subprocess import ( Popen, PIPE, check_output as co,
                          CalledProcessError )
 from subprocess import call
@@ -47,7 +42,7 @@ def killprocs( pattern ):
         else:
             break
 
-class Cleanup( object ):
+class Cleanup:
     "Wrapper for cleanup()"
 
     @classmethod
@@ -102,8 +97,8 @@ class Cleanup( object ):
         killprocs( 'mininet:' )
 
         # Containernet should also cleanup pending Docker
-        cmd =  "docker rm -f $( docker ps --filter 'label=com.containernet' -a -q)"
-        call(cmd, shell=True, stdout=open(os.devnull, 'wb'),  stderr=open(os.devnull, 'wb'))
+        cmd = "docker rm -f $( docker ps --filter 'label=com.containernet' -a -q)"
+        call(cmd, shell=True, stdout=open(os.devnull, 'wb'), stderr=open(os.devnull, 'wb'))
 
         # cleanup any remaining iptables rules from external SAPs with NAT.
         # Use the iptables tool, as Containernet.addSAPNAT() does: it sees
