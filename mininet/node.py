@@ -46,7 +46,7 @@ import shlex
 import docker
 from functools import wraps
 from re import findall
-from subprocess import Popen, PIPE
+from subprocess import Popen, PIPE, TimeoutExpired
 from sys import exit  # pylint: disable=redefined-builtin
 from time import sleep
 
@@ -213,28 +213,32 @@ class Node:
         return popen
 
     def cleanup( self ):
-        "Help python collect its garbage."
+        """Close the control shell and its pty. The node itself, for
+           example its container or its switch, keeps running."""
         # We used to do this, but it slows us down:
         # Intfs may end up in root NS
         # for intfName in self.intfNames():
         # if self.name in intfName:
         # quietRun( 'ip link del ' + intfName )
-        if self.shell:
-            # Close ptys
+        if self.stdin:
+            # The fd leaves the maps before a new pty can reuse it
+            self.inToNode.pop( self.stdin.fileno(), None )
+            self.outToNode.pop( self.stdout.fileno(), None )
             self.stdin.close()
-            # os.close(self.slave)
-            if self.waitExited:
-                debug( 'waiting for', self.pid, 'to terminate\n' )
+        if self.slave:
+            os.close( self.slave )
+        if self.shell and self.waitExited:
+            debug( 'waiting for', self.pid, 'to terminate\n' )
+            try:
+                self.shell.wait( timeout=3 )
+            except TimeoutExpired:
+                # The shell ignores the hangup, for example in a command
+                # that ignores SIGHUP. The node does not need the shell.
+                self.shell.kill()
                 self.shell.wait()
         self.shell = None
-        if self.master:
-            self.stdin.close()
-            self.master = None
-            self.stdin = None
-            self.stdout = None
-        if self.slave:
-            os.close(self.slave)
-            self.slave = None
+        self.master, self.slave = None, None
+        self.stdin, self.stdout = None, None
 
     # Subshell I/O, commands and control
 
@@ -925,9 +929,6 @@ class Docker ( Host ):
         # let's initially set our resource limits
         self.update_resources(**self.resources)
 
-        self.master = None
-        self.slave = None
-
     def build(self, **kwargs):
         # docker-py keeps the build containers unless told otherwise
         kwargs.setdefault('forcerm', True)
@@ -1123,7 +1124,7 @@ class Docker ( Host ):
                 self.shell.poll()
                 if self.shell.returncode is not None:
                     debug("*** Shell died for docker host \'%s\'!\n" % self.name )
-                    self.shell = None
+                    self.cleanup()
                     debug("*** Restarting Shell of docker host \'%s\'!\n" % self.name )
                     self.startShell()
             else:
@@ -1132,7 +1133,7 @@ class Docker ( Host ):
         else:
             error( "ERROR: Can't connect to Container \'%s\'' for docker host \'%s\'!\n" % (self.did, self.name) )
             if self.shell:
-                self.shell = None
+                self.cleanup()
 
     def _is_container_running(self):
         """Verify if container is alive. Take the PID of its main process

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 
 """Test nodes and links: the batch startup of Open vSwitch, the Linux
-   bridge, the CPU-limited host and the Docker host."""
+   bridge, the CPU-limited host, the Docker host, and the
+   control shell of a node: cleanup() of a running node and the fds
+   of the shells."""
 
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from types import SimpleNamespace
@@ -16,8 +19,8 @@ from unittest import mock
 import docker
 from mininet.clean import cleanup
 from mininet.net import Containernet, Mininet
-from mininet.node import ( CPULimitedHost, Controller, Docker, OVSSwitch,
-                           RemoteController )
+from mininet.node import ( CPULimitedHost, Controller, Docker, Node, OVSBridge,
+                           OVSSwitch, RemoteController )
 from mininet.nodelib import LinuxBridge
 from mininet.topo import LinearTopo
 from mininet.util import errRun
@@ -171,6 +174,54 @@ class testNodes( unittest.TestCase ):
         finally:
             net.stop()
         self.assertEqual( prio, '0' )
+
+    def testCleanupLiveNodes( self ):
+        """cleanup() closes the control shell of a running container and
+           of a running switch at once, and their fds leave the maps.
+           The container and the switch keep running."""
+        net = Containernet( controller=None, switch=OVSBridge )
+        d1 = net.addDocker( 'd1', ip='10.0.0.1', dimage=IMAGE )
+        d2 = net.addDocker( 'd2', ip='10.0.0.2', dimage=IMAGE )
+        s1 = net.addSwitch( 's1' )
+        net.addLink( d1, s1 )
+        net.addLink( d2, s1 )
+        try:
+            net.start()
+            # A shell in a command that ignores the hangup does not exit
+            s1.sendCmd( 'trap "" HUP; sleep 60' )
+            for node in d1, d2, s1:
+                fd = node.stdout.fileno()
+                done = threading.Thread( target=node.cleanup, daemon=True )
+                done.start()
+                done.join( 30 )
+                self.assertFalse( done.is_alive(), node )
+                self.assertNotIn( fd, Node.inToNode )
+                self.assertNotIn( fd, Node.outToNode )
+            self.assertTrue( d1._is_container_running() )
+            self.assertTrue( d2._is_container_running() )
+            self.assertEqual( errRun( 'ovs-vsctl br-exists s1' )[ 2 ], 0 )
+        finally:
+            net.stop()
+
+    def testFdsAfterCycles( self ):
+        """Each start/stop cycle of a network closes the pty fds of its
+           nodes and takes them out of the maps"""
+        def ptys():
+            fds = os.listdir( '/proc/self/fd' )
+            return sorted( fd for fd in fds if os.path.realpath(
+                '/proc/self/fd/' + fd ).startswith( '/dev/pts/' ) )
+        before = ptys()
+        for _ in range( 3 ):
+            net = Containernet( controller=None, switch=OVSBridge )
+            d1 = net.addDocker( 'd1', ip='10.0.0.1', dimage=IMAGE )
+            s1 = net.addSwitch( 's1' )
+            net.addLink( d1, s1 )
+            net.start()
+            net.stop()
+            for node in d1, s1:
+                self.assertNotIn( node, Node.inToNode.values() )
+                self.assertNotIn( node, Node.outToNode.values() )
+            self.assertEqual( ptys(), before )
 
 
 if __name__ == '__main__':
