@@ -206,7 +206,7 @@ class Node:
         # Leave this is as an instance method for now
         assert self
         popen = Popen( cmd, **params )
-        debug( '_popen', cmd, popen.pid )
+        debug( '_popen', cmd, popen.pid, '\n' )
         return popen
 
     def cleanup( self ):
@@ -300,11 +300,11 @@ class Node:
         # be a bit more relaxed here and allow to wait 120s for the shell
         cnt = 0
         while (self.waiting and cnt < 5 * 120):
-            debug("Waiting for shell to unblock...")
+            debug("Waiting for shell to unblock...\n")
             sleep(.2)
             cnt += 1
         if cnt > 0:
-            warn("Shell unblocked after {:.2f}s"
+            warn("Shell unblocked after {:.2f}s\n"
                  .format(float(cnt)/5))
         assert self.shell and not self.waiting
         printPid = kwargs.get( 'printPid', False )
@@ -966,7 +966,7 @@ class Docker ( Host ):
                 return None
             return cmd
         except BaseException as ex:
-            error("Error during image inspection of {}:{}"
+            error("Error during image inspection of {}:{}\n"
                   .format(imagename, ex))
         return None
 
@@ -983,7 +983,7 @@ class Docker ( Host ):
                 return None
             return ep
         except BaseException as ex:
-            error("Error during image inspection of {}:{}"
+            error("Error during image inspection of {}:{}\n"
                   .format(imagename, ex))
         return None
 
@@ -1440,7 +1440,7 @@ class Switch( Node ):
         if not self.execed:
             return Node.sendCmd( self, *cmd, **kwargs )
         else:
-            error( '*** Error: %s has execed and cannot accept commands' %
+            error( '*** Error: %s has execed and cannot accept commands\n' %
                    self.name )
         return None
 

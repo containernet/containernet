@@ -160,7 +160,7 @@ class Intf:
             cmdOutput = self.ipLink( 'up' )
             # no output indicates success
             if cmdOutput:
-                error( "Error setting %s up: %s " % ( self.name, cmdOutput ) )
+                error( "Error setting %s up: %s\n" % ( self.name, cmdOutput ) )
                 return False
             else:
                 return True

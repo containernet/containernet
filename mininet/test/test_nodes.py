@@ -6,6 +6,7 @@
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -36,6 +37,17 @@ class testNodes( unittest.TestCase ):
         del calls[ : ]
         OVSSwitch.batchStartup( [ sw ], run=run )
         self.assertEqual( calls, [] )
+
+    def testDebugLines( self ):
+        "Each debug line of _popen ends with the process ID"
+        out = subprocess.run( [ 'mn', '-v', 'debug', '--test', 'none' ],
+                              stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT,
+                              universal_newlines=True, timeout=120 ).stdout
+        lines = [ line for line in out.splitlines() if '_popen' in line ]
+        self.assertTrue( lines, out )
+        for line in lines:
+            self.assertRegex( line, r'_popen .* \d+ ?$' )
 
     def testCPUFracRefusesRT( self ):
         "setCPUFrac() refuses sched='rt' with an error"
