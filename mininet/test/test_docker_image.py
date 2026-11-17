@@ -2,8 +2,8 @@
    pull raises, a host without limits gets no update call, a host
    publishes no port on the addresses of the host by default,
    security_opt and cap_add reach the container, rm=True removes only
-   the container of the exact name, and start() runs ENTRYPOINT and CMD
-   of the image as Docker does."""
+   the container of the exact name, mn -c removes the anonymous volumes,
+   and start() runs ENTRYPOINT and CMD of the image as Docker does."""
 
 import io
 import shlex
@@ -132,6 +132,21 @@ class testDockerImage( unittest.TestCase ):
                 self.assertTrue( state[ 'Running' ], d.name )
         finally:
             net.stop()
+
+    def testCleanupRemovesVolumes( self ):
+        "mn -c removes the anonymous volumes of a container, as stop() does"
+        cli = docker.from_env().api
+
+        def volumes():
+            return { v[ 'Name' ] for v in cli.volumes()[ 'Volumes' ] or [] }
+
+        before = volumes()
+        net = Containernet( controller=None )
+        # A path without a host part: an anonymous volume
+        net.addDocker( 'd1', dimage=IMAGE, volumes=[ '/data' ] )
+        self.assertEqual( len( volumes() - before ), 1 )
+        cleanup()
+        self.assertEqual( volumes() - before, set() )
 
     def testImageCmd( self ):
         """The shell splits the command of imageCmd() into the argument
