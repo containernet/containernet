@@ -1,8 +1,9 @@
 """Test the image and the container settings of Docker hosts: a failed
    pull raises, a host without limits gets no update call, a host
    publishes no port on the addresses of the host by default,
-   security_opt and cap_add reach the container, and start() runs
-   ENTRYPOINT and CMD of the image as Docker does."""
+   security_opt and cap_add reach the container, rm=True removes only
+   the container of the exact name, and start() runs ENTRYPOINT and CMD
+   of the image as Docker does."""
 
 import io
 import shlex
@@ -110,6 +111,25 @@ class testDockerImage( unittest.TestCase ):
                                       got )
                     self.assertIn( 'NET_ADMIN', names, got )
                     self.assertEqual( d.cap_add[ :len( caps ) ], caps )
+        finally:
+            net.stop()
+
+    def testRmExactName( self ):
+        """rm=True removes only the container mn.<name>, not a container
+           whose name starts with it"""
+        net = Containernet( controller=None )
+        try:
+            hosts = [ net.addDocker( 'app01', dimage=IMAGE ),
+                      net.addDocker( 'app', dimage=IMAGE, rm=True ) ]
+            # An old mn.web, as a lab without a stop leaves it
+            old = hosts[ 0 ].dcli.create_container(
+                IMAGE, name='mn.web', labels=[ 'com.containernet' ] )
+            hosts += [ net.addDocker( 'web01', dimage=IMAGE ),
+                       net.addDocker( 'web', dimage=IMAGE, rm=True ) ]
+            self.assertNotEqual( hosts[ -1 ].did, old[ 'Id' ] )
+            for d in hosts:
+                state = d.dcli.inspect_container( d.dc )[ 'State' ]
+                self.assertTrue( state[ 'Running' ], d.name )
         finally:
             net.stop()
 

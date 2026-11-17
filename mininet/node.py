@@ -875,12 +875,13 @@ class Docker ( Host ):
         )
 
         if kwargs.get("rm", False):
-            container_list = self.dcli.containers(all=True)
-            for container in container_list:
-                for container_name in container.get("Names", []):
-                    if "%s.%s" % (self.dnameprefix, name) in container_name:
-                        self.dcli.remove_container(container="%s.%s" % (self.dnameprefix, name), force=True)
-                        break
+            cname = "%s.%s" % (self.dnameprefix, name)
+            for container in self.dcli.containers(all=True):
+                # The names of the API start with "/". Only the exact name,
+                # so that "app" leaves mn.app01 alone.
+                if "/" + cname in container.get("Names", []):
+                    self.dcli.remove_container(container=cname, force=True)
+                    break
 
         # create new docker container
         self.dc = self.dcli.create_container(
