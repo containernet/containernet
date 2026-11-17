@@ -52,6 +52,17 @@ class testMonitor( unittest.TestCase ):
         self.assertEqual( results, [ ( 'h1', '', True ),
                                      ( 'd1', '', True ) ] )
 
+    def testIdle( self ):
+        "Mininet.monitor() with a timeout returns on an idle lab"
+        net = self.lab()
+        start = time.time()
+        result = next( net.monitor( timeoutms=500 ) )
+        elapsed = time.time() - start
+        signal.alarm( 0 )
+        net.stop()
+        self.assertEqual( result, ( None, None ) )
+        self.assertLess( elapsed, 5 )
+
 
 if __name__ == '__main__':
     unittest.main()

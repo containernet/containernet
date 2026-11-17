@@ -696,7 +696,8 @@ class Mininet:
         poller = select.poll()
         h1 = hosts[ 0 ]  # so we can call class method fdToNode
         for host in hosts:
-            poller.register( host.stdout )
+            # Only input: the pty of a host is always ready for output
+            poller.register( host.stdout, select.POLLIN )
         while True:
             ready = poller.poll( timeoutms )
             for fd, event in ready:
