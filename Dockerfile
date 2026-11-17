@@ -3,23 +3,9 @@ LABEL maintainer="manuel@peuster.de"
 ENV TZ=Europe/PARIS \
     DEBIAN_FRONTEND=noninteractive
 
-# install required packages
-RUN apt-get clean
+# The playbook installs the other packages
 RUN apt-get update \
-    && apt-get install -y  git \
-    net-tools \
-    aptitude \
-    build-essential \
-    python3-setuptools \
-    python3-dev \
-    python3-pip \
-    python3-venv \
-    software-properties-common \
-    ansible \
-    curl \
-    iptables \
-    iputils-ping \
-    sudo
+    && apt-get install -y ansible sudo
 
 # install containernet (using its Ansible playbook)
 COPY . /containernet
