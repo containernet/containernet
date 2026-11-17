@@ -672,7 +672,9 @@ class Mininet:
             switch.terminate()
         info( '\n' )
         info( '*** Stopping %i hosts\n' % len( self.hosts ) )
-        for host in self.hosts:
+        # A container that shares a namespace of another one comes later.
+        # Podman refuses to remove the other one first.
+        for host in reversed( self.hosts ):
             info( host.name + ' ' )
             host.terminate()
         info( '\n*** Done\n' )
