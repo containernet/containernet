@@ -354,8 +354,14 @@ class Mininet:
             # Set the default route on hosts
             natIP = nat.params[ 'ip' ].split('/')[ 0 ]
             for host in self.hosts:
-                if host.inNamespace:
+                if not host.inNamespace:
+                    continue
+                if self.built:
                     host.setDefaultRoute( 'via %s' % natIP )
+                else:
+                    # The host has no address yet: build() sets the
+                    # route after the address
+                    host.params[ 'defaultRoute' ] = 'via %s' % natIP
         return nat
 
     # BL: We now have four ways to look up nodes

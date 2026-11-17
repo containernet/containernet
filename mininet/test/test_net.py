@@ -43,6 +43,19 @@ class testNet( unittest.TestCase ):
         net.stop()
         net.stop()
 
+    def testNatBeforeStart( self ):
+        "addNAT() before start() gives the hosts the NAT as default route"
+        net = Mininet( switch=OVSBridge, controller=None )
+        h1 = net.addHost( 'h1' )
+        s1 = net.addSwitch( 's1' )
+        net.addLink( h1, s1 )
+        nat = net.addNAT()
+        net.start()
+        route = h1.cmd( 'ip -color=never route show default' )
+        natIP = nat.IP()
+        net.stop()
+        self.assertIn( 'default via %s ' % natIP, route )
+
     def testLinkNotFast( self ):
         "addLink() with fast=False makes a link that works"
         net = Mininet( controller=None )
