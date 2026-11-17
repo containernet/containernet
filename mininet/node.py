@@ -153,7 +153,8 @@ class Node:
         self.stdout = self.stdin
         self.pid = self.shell.pid
         self.pollOut = select.poll()
-        self.pollOut.register( self.stdout )
+        # Only input: the pty is always ready for output
+        self.pollOut.register( self.stdout, select.POLLIN )
         # Maintain mapping between file descriptors and nodes
         # This is useful for monitoring multiple nodes
         # using select.poll()
@@ -1013,7 +1014,8 @@ class Docker ( Host ):
         self.stdout = self.stdin
         self.pid = self._get_pid()
         self.pollOut = select.poll()
-        self.pollOut.register( self.stdout )
+        # Only input: the pty is always ready for output
+        self.pollOut.register( self.stdout, select.POLLIN )
         # Maintain mapping between file descriptors and nodes
         # This is useful for monitoring multiple nodes
         # using select.poll()
