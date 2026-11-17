@@ -781,8 +781,14 @@ class Docker ( Host ):
                      }
         defaults.update( kwargs )
 
-        if 'net_admin' not in defaults['cap_add']:
-            defaults['cap_add'] += ['net_admin']  # adding net_admin if it's cleared out to allow mininet network setup
+        # A list or a tuple. A copy, so the object of the caller stays as it is
+        defaults['cap_add'] = list( defaults['cap_add'] )
+        # The engine takes a name in any case, with or without CAP_
+        caps = { c.upper().removeprefix( 'CAP_' ) for c in defaults['cap_add'] }
+        # net_admin for the network setup of Mininet.
+        for cap in ( 'net_admin', ):
+            if cap.upper() not in caps:
+                defaults['cap_add'] += [ cap ]
 
         # keep resource in a dict for easy update during container lifetime
         self.resources = dict(

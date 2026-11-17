@@ -1,8 +1,8 @@
 """Test the image and the container settings of Docker hosts: a failed
    pull raises, a host without limits gets no update call, a host
    publishes no port on the addresses of the host by default,
-   security_opt reaches the container, and start() runs ENTRYPOINT and
-   CMD of the image as Docker does."""
+   security_opt and cap_add reach the container, and start() runs
+   ENTRYPOINT and CMD of the image as Docker does."""
 
 import io
 import shlex
@@ -88,6 +88,28 @@ class testDockerImage( unittest.TestCase ):
             self.assertEqual(
                 d.cmd( 'grep NoNewPrivs /proc/1/status' ).split(),
                 [ 'NoNewPrivs:', '1' ] )
+        finally:
+            net.stop()
+
+    def testCapAddNoDuplicates( self ):
+        """cap_add keeps the entries of the caller and adds net_admin
+           only if no entry names it, in any case, with or without CAP_"""
+        net = Containernet( controller=None )
+        try:
+            for i, caps in enumerate( ( [ 'NET_ADMIN', 'NET_RAW' ],
+                                        [ 'CAP_NET_ADMIN', 'cap_net_raw' ],
+                                        [ 'sys_admin' ] ) ):
+                with self.subTest( cap_add=caps ):
+                    d = net.addDocker( 'd%d' % i, dimage=IMAGE,
+                                       cap_add=caps )
+                    got = d.dcli.inspect_container(
+                        d.dc )[ 'HostConfig' ][ 'CapAdd' ]
+                    names = [ c.upper().removeprefix( 'CAP_' )
+                              for c in got ]
+                    self.assertEqual( len( names ), len( set( names ) ),
+                                      got )
+                    self.assertIn( 'NET_ADMIN', names, got )
+                    self.assertEqual( d.cap_add[ :len( caps ) ], caps )
         finally:
             net.stop()
 

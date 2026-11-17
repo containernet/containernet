@@ -309,6 +309,20 @@ class testContainernetContainerCommandExecution( simpleTestTopology ):
         self.assertIn('10.0.0.9/8', self.d[0].netCmd('ip addr show d0-eth1'))
         self.stopNet()
 
+    def testCapAddTuple( self ):
+        """
+        cap_add can be a tuple, and a list of the caller stays as it is
+        """
+        caps = ['net_admin']
+        self.createNet(nswitches=0, nhosts=0, ndockers=0)
+        self.net.addDocker('d0', dimage="containernet_example:debian13",
+                           cap_add=('net_admin', 'sys_admin'))
+        self.net.addDocker('d1', dimage="containernet_example:debian13",
+                           cap_add=caps)
+        self.assertEqual(caps, ['net_admin'])
+        self.startNet()
+        self.stopNet()
+
 
 class testContainernetDynamicTopologies( simpleTestTopology ):
     """
