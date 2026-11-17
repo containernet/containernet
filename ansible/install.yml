@@ -97,6 +97,19 @@
           # Check mode does not write the repository file, so docker-ce is not found
           ignore_errors: "{{ ansible_check_mode }}"
 
+    # Docker enables them at boot only on Debian and Ubuntu. A system preset
+    # can disable new services (Kali disables containerd).
+    - name: Start Docker and containerd and enable them at boot
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - containerd
+        - docker
+      tags:
+        - notindocker
+
     - name: Start Open vSwitch and enable it at boot
       ansible.builtin.service:
         name: openvswitch-switch
