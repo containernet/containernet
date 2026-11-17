@@ -55,24 +55,6 @@ install-mnexec: $(MNEXEC)
 install-manpages: $(MANPAGES)
 	install -D -t $(MANDIR) $(MANPAGES)
 
-install: install-mnexec
-#	This seems to work on all pip versions
-	$(PYTHON) -m pip uninstall -y mininet || true
-	$(PYTHON) -m pip install .
-#	The man page of mn needs the packages that pip installs
-	$(MAKE) install-manpages
-
-develop: $(MNEXEC)
-# 	Perhaps we should link these as well
-	install $(MNEXEC) $(BINDIR)
-	$(PYTHON) -m pip uninstall -y mininet || true
-	$(PYTHON) -m pip install -e .
-#	The man page of mn needs the packages that pip installs
-	$(MAKE) man
-	install $(MANPAGES) $(MANDIR)
-
-man: $(MANPAGES)
-
 mn.1: $(MN)
 #	help2man accepts the traceback of a failed mn as help text. Stop first.
 	PYTHONPATH=. $(PYMN) --version > /dev/null
