@@ -1407,6 +1407,9 @@ class Switch( Node ):
         self.listenPort = listenPort
         if not self.inNamespace:
             self.controlIntf = Intf( 'lo', self, port=0 )
+        else:
+            # The listen port of the switch is on 127.0.0.1
+            self.cmd( 'ip link set lo up' )
 
     def defaultDpid( self, dpid=None ):
         "Return correctly formatted dpid from dpid or switch name (s1 -> 1)"
