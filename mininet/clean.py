@@ -57,10 +57,10 @@ class Cleanup( object ):
            do fast stuff before slow dp and link removal!"""
 
         info( "*** Removing excess controllers/ofprotocols/ofdatapaths/"
-              "pings/noxes\n" )
-        zombies = ( 'controller ofprotocol ofdatapath ping nox_core'
-                    'lt-nox_core ovs-openflowd ovs-controller'
-                    'ovs-testcontroller udpbwtest mnexec ivs ryu-manager' )
+              "pings\n" )
+        zombies = ( 'controller ofprotocol ofdatapath ping '
+                    'ovs-openflowd ovs-controller'
+                    'ovs-testcontroller udpbwtest mnexec' )
         # Note: real zombie processes can't actually be killed, since they
         # are already (un)dead. Then again,
         # you can't connect to them either, so they're mostly harmless.

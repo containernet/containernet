@@ -30,10 +30,9 @@ import mininet.cli
 from mininet.log import lg, LEVELS, info, debug, warn, error, output
 from mininet.net import Mininet, VERSION
 from mininet.node import ( Host, CPULimitedHost, OVSController,
-                           Ryu, NOX, RemoteController, findController,
+                           RemoteController, findController,
                            DefaultController, NullController,
-                           OVSSwitch, OVSBridge,
-                           IVSSwitch )
+                           OVSSwitch, OVSBridge )
 from mininet.nodelib import LinuxBridge
 from mininet.link import Link, TCLink, OVSLink
 from mininet.topo import ( SingleSwitchTopo, LinearTopo,
@@ -53,10 +52,9 @@ TOPOS = { 'minimal': MinimalTopo,
 
 SWITCHDEF = 'default'
 SWITCHES = { 'ovs': OVSSwitch,
-             'ovsbr' : OVSBridge,
-             # Keep ovsk for compatibility with 2.0
+             # The name in the Mininet tutorials
              'ovsk': OVSSwitch,
-             'ivs': IVSSwitch,
+             'ovsbr' : OVSBridge,
              'lxbr': LinuxBridge,
              'default': OVSSwitch }
 
@@ -67,9 +65,7 @@ HOSTS = { 'proc': Host,
 
 CONTROLLERDEF = 'default'
 CONTROLLERS = { 'ovsc': OVSController,
-                'nox': NOX,
                 'remote': RemoteController,
-                'ryu': Ryu,
                 'default': DefaultController,  # Note: overridden below
                 'none': NullController }
 

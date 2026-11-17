@@ -26,16 +26,10 @@ OVSSwitch: a switch using the Open vSwitch OpenFlow-compatible switch
 OVSBridge: an Ethernet bridge implemented using Open vSwitch.
     Supports STP.
 
-IVSSwitch: OpenFlow switch using the Indigo Virtual Switch.
-
 Controller: superclass for OpenFlow controllers. The default controller
     is ovs-testcontroller(8) from Open vSwitch.
 
 OVSController: The test controller from Open vSwitch.
-
-NOXController: a controller node using NOX (noxrepo.org).
-
-Ryu: The Ryu controller (https://osrg.github.io/ryu/)
 
 RemoteController: a remote controller node, which may use any
     arbitrary OpenFlow-compatible controller, and which is not
@@ -1831,76 +1825,6 @@ class OVSBridge( OVSSwitch ):
             return True
 
 
-class IVSSwitch( Switch ):
-    "Indigo Virtual Switch"
-
-    def __init__( self, name, verbose=False, **kwargs ):
-        Switch.__init__( self, name, **kwargs )
-        self.verbose = verbose
-
-    @classmethod
-    def setup( cls ):
-        "Make sure IVS is installed"
-        pathCheck( 'ivs-ctl', 'ivs',
-                   moduleName="Indigo Virtual Switch (projectfloodlight.org)" )
-        out, err, exitcode = errRun( 'ivs-ctl show' )
-        if exitcode:
-            error( out + err +
-                   'ivs-ctl exited with code %d\n' % exitcode +
-                   '*** The openvswitch kernel module might '
-                   'not be loaded. Try modprobe openvswitch.\n' )
-            exit( 1 )
-
-    @classmethod
-    def batchShutdown( cls, switches ):
-        "Kill each IVS switch, to be waited on later in stop()"
-        for switch in switches:
-            switch.cmd( 'kill %ivs' )
-        return switches
-
-    def start( self, controllers ):
-        "Start up a new IVS switch"
-        args = ['ivs']
-        args.extend( ['--name', self.name] )
-        args.extend( ['--dpid', self.dpid] )
-        if self.verbose:
-            args.extend( ['--verbose'] )
-        for intf in self.intfs.values():
-            if not intf.IP():
-                args.extend( ['-i', intf.name] )
-        for c in controllers:
-            args.extend( ['-c', '%s:%d' % (c.IP(), c.port)] )
-        if self.listenPort:
-            args.extend( ['--listen', '127.0.0.1:%i' % self.listenPort] )
-        args.append( self.opts )
-
-        logfile = '/tmp/ivs.%s.log' % self.name
-
-        self.cmd( ' '.join(args) + ' >' + logfile + ' 2>&1 </dev/null &' )
-
-    def stop( self, deleteIntfs=True ):
-        """Terminate IVS switch.
-           deleteIntfs: delete interfaces? (True)"""
-        self.cmd( 'kill %ivs' )
-        self.cmd( 'wait' )
-        super( IVSSwitch, self ).stop( deleteIntfs )
-
-    def attach( self, intf ):
-        "Connect a data port"
-        self.cmd( 'ivs-ctl', 'add-port', '--datapath', self.name, intf )
-
-    def detach( self, intf ):
-        "Disconnect a data port"
-        self.cmd( 'ivs-ctl', 'del-port', '--datapath', self.name, intf )
-
-    def dpctl( self, *args ):
-        "Run dpctl command"
-        if not self.listenPort:
-            return "can't run dpctl without passive listening port"
-        return self.cmd( 'ovs-ofctl ' + ' '.join( args ) +
-                         ' tcp:127.0.0.1:%i' % self.listenPort )
-
-
 class Controller( Node ):
     """A Controller is a Node that is running (or has execed?) an
        OpenFlow controller."""
@@ -1992,48 +1916,6 @@ class OVSController( Controller ):
         return (which( 'ovs-controller' ) or
                 which( 'test-controller' ) or
                 which( 'ovs-testcontroller' ))
-
-class NOX( Controller ):
-    "Controller to run a NOX application."
-
-    def __init__( self, name, *noxArgs, **kwargs ):
-        """Init.
-           name: name to give controller
-           noxArgs: arguments (strings) to pass to NOX"""
-        if not noxArgs:
-            warn( 'warning: no NOX modules specified; '
-                  'running packetdump only\n' )
-            noxArgs = [ 'packetdump' ]
-        elif not isinstance( noxArgs, ( list, tuple ) ):
-            noxArgs = [ noxArgs ]
-
-        if 'NOX_CORE_DIR' not in os.environ:
-            exit( 'exiting; please set missing NOX_CORE_DIR env var' )
-        noxCoreDir = os.environ[ 'NOX_CORE_DIR' ]
-
-        Controller.__init__( self, name,
-                             command=noxCoreDir + '/nox_core',
-                             cargs='--libdir=/usr/local/lib -v '
-                             '-i ptcp:%s ' +
-                             ' '.join( noxArgs ),
-                             cdir=noxCoreDir,
-                             **kwargs )
-
-class Ryu( Controller ):
-    "Ryu OpenFlow Controller"
-    def __init__( self, name, ryuArgs='ryu.app.simple_switch',
-                  command='ryu run', **kwargs ):
-        """Init.
-           name: name to give controller.
-           ryuArgs: modules to pass to Ryu (ryu.app.simple_switch)
-           command: comand to run Ryu ('ryu run')"""
-        if isinstance( ryuArgs, ( list, tuple ) ):
-            ryuArgs = ' '.join( ryuArgs )
-        cargs = kwargs.pop(
-            'cargs', ryuArgs + ' --ofp-tcp-listen-port %s' )
-        Controller.__init__( self, name, command=command,
-                             cargs=cargs, **kwargs )
-
 
 class RemoteController( Controller ):
     "Controller running outside of Mininet's control."
