@@ -13,21 +13,44 @@
     docker_repo_os: "{{ ansible_facts['distribution'] | lower if ansible_facts['distribution'] in ['Ubuntu', 'Debian'] else ('ubuntu' if ubuntu_codename.stdout else 'debian') }}"
     docker_repo_suite: "{{ ansible_facts['distribution_release'] if ansible_facts['distribution'] in ['Ubuntu', 'Debian'] else (ubuntu_codename.stdout or docker_fallback_release) }}"
   tasks:
-    - name: Install the base packages
+    - name: Install the packages
       ansible.builtin.apt:
         name:
+          - autoconf
+          - automake
+          - bridge-utils
           - build-essential
           - ca-certificates
+          - cgroup-tools
           - coreutils
           - curl
+          - ethtool
+          - git
+          - help2man
+          - iperf
           - iproute2
           - iptables
+          - iputils-ping
+          - libtool
           - net-tools
+          - openvswitch-switch
+          - openvswitch-testcontroller
+          - pkg-config
+          - psmisc
+          - pycodestyle
+          - pyflakes3
           - python3-dev
           - python3-pip
           - python3-setuptools
           - python3-venv
+          - socat
+          - ssh
+          - telnet
+          - x11-xserver-utils
+          - xterm
+        # An apt cache of the last hour is fresh enough
         update_cache: true
+        cache_valid_time: 3600
 
     - name: Gather the installed packages
       ansible.builtin.package_facts:
@@ -78,12 +101,47 @@
           # Check mode does not write the repository file, so docker-ce is not found
           ignore_errors: "{{ ansible_check_mode }}"
 
-    - name: Install the Mininet and Containernet dependencies with util/install.sh
+    - name: Start Open vSwitch and enable it at boot
+      ansible.builtin.service:
+        name: openvswitch-switch
+        state: started
+        enabled: true
+      tags:
+        - notindocker
+
+    # not-found without a unit file, also without one that systemd makes
+    # from an init script
+    - name: Look for the unit of the test controller of Open vSwitch
       ansible.builtin.command:
-        cmd: containernet/util/install.sh -fnv
+        cmd: systemctl show --property=LoadState --value openvswitch-testcontroller.service
+      register: testcontroller
+      changed_when: false
+      check_mode: false
+      tags:
+        - notindocker
+
+    # The test controller listens on the port of the Mininet controller.
+    # Only some releases install it as a service.
+    - name: Stop and disable the test controller of Open vSwitch
+      when: testcontroller.stdout != 'not-found'
+      ansible.builtin.service:
+        name: openvswitch-testcontroller
+        state: stopped
+        enabled: false
+      tags:
+        - notindocker
+
+    # The man page of mn needs the venv, which the user creates later
+    - name: Build and install mnexec and its man page
+      ansible.builtin.command:
+        cmd: make install-mnexec install-manpages MANPAGES=mnexec.1
+        chdir: "{{ playbook_dir | dirname }}"
+      changed_when: true
+
+    - name: Build the OpenFlow reference code with util/install.sh
+      ansible.builtin.command:
+        cmd: containernet/util/install.sh -f
         chdir: "{{ playbook_dir | dirname | dirname }}"
-      environment:
-        PYTHON: python3
       changed_when: true
 
     - name: Pull the ubuntu:trusty image for the Containernet examples
