@@ -60,6 +60,39 @@ class testNet( unittest.TestCase ):
         net.stop()
         self.assertEqual( ( down, up ), ( 100, 0 ) )
 
+    def testIperfUdpNoReport( self ):
+        "iperf() over UDP returns when the server gets nothing"
+        net = self.lab()
+        net.configLinkStatus( 's1', 'h2', 'down' )
+        result = net.iperf( l4Type='UDP', seconds=1 )
+        waiting = net.get( 'h2' ).waiting
+        net.stop()
+        self.assertEqual( result[ 1 ], '' )
+        self.assertFalse( waiting )
+
+    def testIperfLateReport( self ):
+        """iperf() reads a server report that comes 2 s after the end of
+           the client: a filter of the server holds back each line with
+           'sec' for 2 s, not the connection line, and drops it at the
+           Ctrl-C of iperf()"""
+        net = self.lab()
+        net.get( 'h2' ).cmd( 'iperf() { stdbuf -oL iperf "$@" | ( trap exit '
+                             'INT; while IFS= read -r l; do case $l in *sec*)'
+                             ' sleep 2 ;; esac; echo "$l"; done ); }' )
+        result = net.iperf( seconds=1 )
+        net.stop()
+        self.assertRegex( result[ 0 ], r'/sec$' )
+
+    def testIperfTcpNoServer( self ):
+        "iperf() over TCP stops the server when the client cannot connect"
+        net = self.lab()
+        net.configLinkStatus( 's1', 'h2', 'down' )
+        with self.assertRaises( Exception ):
+            net.iperf( seconds=1 )
+        waiting = net.get( 'h2' ).waiting
+        net.stop()
+        self.assertFalse( waiting )
+
     def testCpuLimitTestRefusal( self ):
         "runCpuLimitTest() refuses hosts without CPU limits before it starts"
         net = self.lab()

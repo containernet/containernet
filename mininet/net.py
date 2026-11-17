@@ -920,11 +920,16 @@ class Mininet:
         server.sendCmd( iperfArgs + '-s' )
         if l4Type == 'TCP':
             if not waitListening( client, server.IP(), port ):
+                if server.waiting:
+                    server.sendInt()
+                    server.waitOutput()
                 raise Exception( 'Could not connect to iperf on port %d'
                                  % port )
         cliout = client.cmd( iperfArgs + '-t %d -c ' % seconds +
                              server.IP() + ' ' + bwArgs )
         debug( 'Client output: %s\n' % cliout )
+        # The port of the client, to find its connection at the server
+        conn = re.search( r'local \S+ port (\d+) connected', cliout )
         servout = ''
         # We want the first full report from the iperf server output.
         # For TCP, iperf < 2.0.14 also reports the waitListening probe
@@ -932,13 +937,28 @@ class Mininet:
         # report it at all. So wait for a report with a nonzero interval.
         report = r'-\s*[\d.]*[1-9][\d.]* sec.*/sec'
         while not re.search( report, servout ):
-            servout += server.monitor( timeoutms=5000 )
-        server.sendInt()
-        servout += server.waitOutput()
+            # The server has printed the connection of the client before
+            # the client ends. After it, the loop waits for the report
+            # as long as it takes.
+            data = server.monitor( timeoutms=1000 )
+            servout += data
+            connected = conn and re.search( r'port %s\b' % conn.group( 1 ),
+                                            servout )
+            if not ( data or server.waiting and connected ):
+                # The client has ended, and the server has ended too or
+                # has no connection from it, so no report comes
+                break
+        if server.waiting:
+            server.sendInt()
+            servout += server.waitOutput()
         debug( 'Server output: %s\n' % servout )
         # Parse that first report: iperf 2.1.5 reports the client's late
         # end-of-test UDP datagrams as a new, very short connection
-        result = [ self._parseIperf( re.search( report, servout ).group() ),
+        found = re.search( report, servout )
+        if not found:
+            error( '*** Iperf: no server report for the client:\n' +
+                   cliout )
+        result = [ self._parseIperf( found.group() ) if found else '',
                    self._parseIperf( cliout ) ]
         if l4Type == 'UDP':
             result.insert( 0, udpBw )
