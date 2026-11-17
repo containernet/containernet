@@ -138,7 +138,6 @@ class simpleTestTopology( unittest.TestCase ):
         return self.getDockerCli().containers(filters={"label": "com.containernet"})
 
 
-#@unittest.skip("disabled connectivity tests for development")
 class testContainernetConnectivity( simpleTestTopology ):
     """
     Tests to check connectivity of Docker containers within
@@ -251,7 +250,6 @@ class testContainernetConnectivity( simpleTestTopology ):
         self.stopNet()
 
 
-#@unittest.skip("disabled command execution tests for development")
 class testContainernetContainerCommandExecution( simpleTestTopology ):
     """
     Test to check the command execution inside Docker containers by
@@ -279,7 +277,6 @@ class testContainernetContainerCommandExecution( simpleTestTopology ):
         self.stopNet()
 
 
-#@unittest.skip("disabled dynamic topology tests for development")
 class testContainernetDynamicTopologies( simpleTestTopology ):
     """
     Tests to check dynamic topology support which allows to add
@@ -423,7 +420,6 @@ class testContainernetDynamicTopologies( simpleTestTopology ):
         self.stopNet()
 
 
-#@unittest.skip("disabled TCLink tests for development")
 class testContainernetTCLinks( simpleTestTopology ):
     """
     Tests to check TCLinks together with Docker containers.
@@ -480,7 +476,6 @@ class testContainernetTCLinks( simpleTestTopology ):
         self.stopNet()
 
 
-#@unittest.skip("disabled container resource limit tests for development")
 class testContainernetContainerResourceLimitAPI( simpleTestTopology ):
     """
     Test to check the resource limitation API of the Docker integration.
@@ -625,7 +620,6 @@ class testContainernetContainerResourceLimitAPI( simpleTestTopology ):
         self.stopNet()
 
 
-#@unittest.skip("disabled container resource limit tests for development")
 class testContainernetVolumeAPI( simpleTestTopology ):
     """
     Test the volume API.
@@ -649,38 +643,6 @@ class testContainernetVolumeAPI( simpleTestTopology ):
         # stop Mininet network
         self.stopNet()
 
-
-@unittest.skip("skip since storage_opt is only supported for overlay on XFS filesystems with pquota mount option")
-class testContainernetContainerStorageOptAPI( simpleTestTopology ):
-    """
-    Test to check the storage option/limitation API of the Docker integration.
-    """
-
-    def testStorageOpt( self ):
-        """
-        d1, d2 with storage size limit
-        """
-        # create network
-        self.createNet(nswitches=1, nhosts=0, ndockers=0)
-        # add dockers
-        d0 = self.net.addDocker(
-            'd0', ip='10.0.0.1', dimage="ubuntu:trusty",
-            storage_opt={'size': '42m'})
-        d1 = self.net.addDocker(
-            'd1', ip='10.0.0.2', dimage="ubuntu:trusty",
-            storage_opt={'size': '1G'})
-        # setup links (we always need one connection to suppress warnings)
-        self.net.addLink(d0, self.s[0])
-        self.net.addLink(d1, self.s[0])
-        # start Mininet network
-        self.startNet()
-        # check number of running docker containers
-        self.assertTrue(len(self.net.hosts) == 2)
-        # check size of default docker storage partition (overlay)
-        self.assertEqual(d0.cmd("df -h | grep overlay").split()[1], "42M")
-        self.assertEqual(d1.cmd("df -h | grep overlay").split()[1], "1.0G")
-        # stop Mininet network
-        self.stopNet()
 
 class testCustomTopologies( unittest.TestCase ):
     """
