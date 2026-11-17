@@ -16,26 +16,6 @@ process running in a namespace. Doesn't use OpenFlow.
 This example shows how you can create private directories for each
 node in a Mininet topology.
 
-#### cluster.py:
-
-This example contains all of the code for experimental cluster
-edition. Remote classes and MininetCluster can be imported from
-here to create a topology with nodes on remote machines.
-
-#### clusterSanity.py:
-
-This example runs cluster edition locally as a sanity check to test
-basic functionality.
-
-#### clustercli.py:
-
-This example contains a CLI for experimental cluster edition.
-
-#### clusterdemo.py:
-
-This example is a basic demo of cluster edition on 3 servers with
-a tree topology of depth 3 and fanout 3.
-
 #### consoles.py:
 
 This example creates a grid of console windows, one for each node,

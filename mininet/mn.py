@@ -16,7 +16,6 @@ import os
 import sys
 import time
 
-from functools import partial
 from optparse import OptionParser  # pylint: disable=deprecated-module
 from sys import exit  # pylint: disable=redefined-builtin
 
@@ -42,15 +41,6 @@ from mininet.topo import ( SingleSwitchTopo, LinearTopo,
 from mininet.topolib import TreeTopo, TorusTopo
 from mininet.util import customClass, specialClass, splitArgs, buildTopo
 
-# Experimental! cluster edition prototype
-from mininet.examples.cluster import ( MininetCluster, RemoteHost,
-                                       RemoteOVSSwitch, RemoteLink,
-                                       SwitchBinPlacer, RandomPlacer,
-                                       ClusterCleanup )
-from mininet.examples.clustercli import ClusterCLI
-
-
-PLACEMENT = { 'block': SwitchBinPlacer, 'random': RandomPlacer }
 
 # built in topologies, created only when run
 TOPODEF = 'minimal'
@@ -293,14 +283,6 @@ class MininetRunner( object ):
         opts.add_option( '--twait', '-t', action='store', type='int',
                          dest='wait',
                          help='timed wait (s) for switches to connect' )
-        opts.add_option( '--cluster', type='string', default=None,
-                         metavar='server1,server2...',
-                         help=( 'run on multiple servers (experimental!)' ) )
-        opts.add_option( '--placement', type='choice',
-                         choices=list( PLACEMENT.keys() ), default='block',
-                         metavar='block|random',
-                         help=( 'node placement for --cluster '
-                                '(experimental!) ' ) )
 
         self.options, self.args = opts.parse_args()
 
@@ -329,11 +311,6 @@ class MininetRunner( object ):
         global CLI
 
         opts = self.options
-
-        if opts.cluster:
-            servers = opts.cluster.split( ',' )
-            for server in servers:
-                ClusterCleanup.add( server )
 
         if opts.clean:
             cleanup()
@@ -376,18 +353,8 @@ class MininetRunner( object ):
         if opts.nolistenport:
             opts.listenport = None
 
-        # Handle innamespace, cluster options
-        if opts.innamespace and opts.cluster:
-            error( "Please specify --innamespace OR --cluster\n" )
-            exit()
+        # Handle innamespace option
         Net = MininetWithControlNet if opts.innamespace else Mininet
-        if opts.cluster:
-            warn( '*** WARNING: Experimental cluster mode!\n'
-                  '*** Using RemoteHost, RemoteOVSSwitch, RemoteLink\n' )
-            host, switch, link = RemoteHost, RemoteOVSSwitch, RemoteLink
-            Net = partial( MininetCluster, servers=servers,
-                           placement=PLACEMENT[ opts.placement ] )
-            mininet.cli.CLI = ClusterCLI
 
         # Wait for controllers to connect unless we're running null test
         if ( opts.test and opts.test != [ 'none' ] and

@@ -51,8 +51,6 @@ def killprocs( pattern ):
 class Cleanup( object ):
     "Wrapper for cleanup()"
 
-    callbacks = []
-
     @classmethod
     def cleanup( cls):
         """Clean up junk which might be left over from old runs;
@@ -107,21 +105,8 @@ class Cleanup( object ):
                              for link in links[ i : i + n ] )
             sh( '( %s ) 2> /dev/null' % cmd )
 
-        if 'tap9' in sh( 'ip link show' ):
-            info( "*** Removing tap9 - assuming it's from cluster edition\n" )
-            sh( 'ip link del tap9' )
-
         info( "*** Killing stale mininet node processes\n" )
         killprocs( 'mininet:' )
-
-        info( "*** Shutting down stale tunnels\n" )
-        killprocs( 'Tunnel=Ethernet' )
-        killprocs( '.ssh/mn')
-        sh( 'rm -f ~/.ssh/mn/*' )
-
-        # Call any additional cleanup code if necessary
-        for callback in cls.callbacks:
-            callback()
 
         # Containernet should also cleanup pending Docker
         cmd =  "docker rm -f $( docker ps --filter 'label=com.containernet' -a -q)"
@@ -146,12 +131,5 @@ class Cleanup( object ):
 
         info( "*** Cleanup complete.\n" )
 
-    @classmethod
-    def addCleanupCallback( cls, callback ):
-        "Add cleanup callback"
-        if callback not in cls.callbacks:
-            cls.callbacks.append( callback )
-
 
 cleanup = Cleanup.cleanup
-addCleanupCallback = Cleanup.addCleanupCallback
