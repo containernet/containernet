@@ -60,6 +60,8 @@ mn.1: $(MN)
 	PYTHONPATH=. $(PYMN) --version > /dev/null
 	PYTHONPATH=. help2man -N -n "create a Mininet network." \
 	--no-discard-stderr "$(PYMN)" -o $@
+#	help2man names the page after the file mn.py. The command is mn.
+	sed -i 's/mn\.py/mn/g; s/MN\.PY/MN/g' $@
 
 mnexec.1: mnexec
 	help2man -N -n "execution utility for Mininet." \
