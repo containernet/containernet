@@ -16,7 +16,6 @@
     - name: Install the packages
       ansible.builtin.apt:
         name:
-          - bridge-utils
           - build-essential
           - ca-certificates
           - cgroup-tools
@@ -29,7 +28,6 @@
           - iproute2
           - iptables
           - iputils-ping
-          - net-tools
           - openvswitch-switch
           - openvswitch-testcontroller
           - psmisc
@@ -41,7 +39,6 @@
           - python3-venv
           - socat
           - ssh
-          - telnet
           - x11-xserver-utils
           - xterm
         # An apt cache of the last hour is fresh enough

@@ -259,7 +259,7 @@ class testContainernetContainerCommandExecution( simpleTestTopology ):
     def testCommandSimple( self ):
         """
         d1 ls
-        d1 ifconfig -a
+        d1 ip link
         d1 ping 127.0.0.1 -c 3
         """
         # create network
@@ -271,7 +271,7 @@ class testContainernetContainerCommandExecution( simpleTestTopology ):
         # check number of running docker containers
         self.assertTrue(len(self.getContainernetContainers()) == 1)
         self.assertTrue("etc" in self.d[0].cmd("ls"))
-        self.assertTrue("d0-eth0" in self.d[0].cmd("ifconfig -a"))
+        self.assertTrue("d0-eth0" in self.d[0].cmd("ip link"))
         self.assertTrue("0%" in self.d[0].cmd("ping 127.0.0.1 -c 3"))
         # stop Mininet network
         self.stopNet()
