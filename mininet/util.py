@@ -235,12 +235,12 @@ def retry( retries, delaySecs, fn, *args, **keywords ):
        fn: function to call
        args: args to apply to function call"""
     tries = 0
-    while not fn( *args, **keywords ) and tries < retries:
+    while not fn( *args, **keywords ):
+        if tries >= retries:
+            raise Exception( '%s: gave up after %i retries' %
+                             ( fn.__name__, tries ) )
         sleep( delaySecs )
         tries += 1
-    if tries >= retries:
-        error( "*** gave up after %i retries\n" % tries )
-        exit( 1 )
 
 def moveIntfNoRetry( intf, dstNode, printError=False, runCmd=quietRun ):
     """Move interface to node, without retrying.
