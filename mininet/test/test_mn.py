@@ -84,6 +84,17 @@ class testMn( unittest.TestCase ):
         self.assertIn( 'invalid switch: s9\n', out )
         self.assertIn( 'switch <switch name> {start, stop}', out )
 
+    def testCustomLinks( self ):
+        "A dict links of a --custom file adds its link classes to mn"
+        with tempfile.NamedTemporaryFile( 'w', suffix='.py' ) as custom:
+            custom.write( 'from mininet.link import TCLink\n'
+                          "links = { 'customlink': TCLink }\n" )
+            custom.flush()
+            out = mn( '--custom', custom.name, '--link', 'customlink',
+                      '--test', 'none' )
+        self.assertNotIn( 'Caught exception', out )
+        self.assertIn( '*** Done', out )
+
     def testCliDocPrompt( self ):
         "The examples of the module text of the CLI show its prompt"
         self.assertIn( 'containernet> h2 ping h3', mininet.cli.__doc__ )

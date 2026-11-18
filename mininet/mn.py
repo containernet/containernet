@@ -181,8 +181,8 @@ class MininetRunner:
 
     def setCustom( self, name, value ):
         "Set custom parameters for MininetRunner."
-        if name in ( 'topos', 'switches', 'hosts', 'controllers', 'links'
-                     'testnames', 'tests' ):
+        if name in ( 'topos', 'switches', 'hosts', 'controllers', 'links',
+                     'tests' ):
             # Update dictionaries
             param = name.upper()
             globals()[ param ].update( value )
