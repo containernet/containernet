@@ -640,19 +640,21 @@ def waitListening( client=None, server='127.0.0.1', port=80, timeout=None ):
     # bash connects through /dev/tcp, in the namespace of the client
     cmd = ( "bash -c 'exec 3<>/dev/tcp/%s/%s' 2>&1 && echo Connected" %
             ( serverIP, port ) )
-    time = 0
+    # Polls every 0.1 s, with one dot for each 0.5 s of the wait
+    polls = 0
     result = runCmd( cmd )
     while 'Connected' not in result:
         if 'No route' in result:
             rtable = runCmd( 'ip route' )
             error( 'no route to %s:\n%s' % ( server, rtable ) )
             return False
-        if timeout and time >= timeout:
+        if timeout and polls * .1 >= timeout:
             error( 'could not connect to %s on port %d\n' % ( server, port ) )
             return False
-        debug( 'waiting for', server, 'to listen on port', port, '\n' )
-        info( '.' )
-        sleep( .5 )
-        time += .5
+        if polls % 5 == 0:
+            debug( 'waiting for', server, 'to listen on port', port, '\n' )
+            info( '.' )
+        sleep( .1 )
+        polls += 1
         result = runCmd( cmd )
     return True
