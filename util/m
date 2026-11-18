@@ -37,6 +37,7 @@ else
   input=
 fi
 
+cgexec=
 if [ -f /sys/fs/cgroup/$host/cgroup.procs ]; then
   # cgexec takes each host name, mnexec -g only letters and digits
   cgexec="cgexec -g cpu:/$host"
