@@ -10,6 +10,7 @@ import socket
 import subprocess
 import unittest
 
+import mininet.cli
 from mininet.clean import cleanup
 
 # The choices of each option of mn
@@ -72,6 +73,11 @@ class testMn( unittest.TestCase ):
         out = mn( '--test', 'iperfudp' )
         self.assertNotIn( 'Caught exception', out )
         self.assertIn( "*** Results: ['10M', '", out )
+
+    def testCliDocPrompt( self ):
+        "The examples of the module text of the CLI show its prompt"
+        self.assertIn( 'containernet> h2 ping h3', mininet.cli.__doc__ )
+        self.assertNotIn( 'mininet>', mininet.cli.__doc__ )
 
 
 if __name__ == '__main__':

@@ -4,7 +4,7 @@ A simple command-line interface for Mininet.
 The Mininet CLI provides a simple control console which
 makes it easy to talk to nodes. For example, the command
 
-mininet> h27 ip address
+containernet> h27 ip address
 
 runs 'ip address' on host h27.
 
@@ -15,7 +15,7 @@ size.
 The CLI automatically substitutes IP addresses for node names,
 so commands like
 
-mininet> h2 ping h3
+containernet> h2 ping h3
 
 should work correctly and allow host h2 to ping host h3
 
