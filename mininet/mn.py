@@ -396,6 +396,7 @@ def main():
         stackTrace = traceback.format_exc()
         debug( stackTrace + "\n" )
         cleanup()
+        exit( 1 )
 
 
 if __name__ == "__main__":

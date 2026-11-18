@@ -24,15 +24,19 @@ CHOICES = {
 }
 
 
-def mn( *args ):
-    "Run mn with args and return its output"
+def mn( *args, status=0 ):
+    "Run mn with args, check its exit status and return its output"
     # A wide terminal: optparse does not break the lines of the help text
     env = dict( os.environ, COLUMNS='1000' )
     # A hung mn fails its test and does not stop the other tests
-    return subprocess.run( [ 'mn' ] + list( args ), env=env, check=True,
-                           timeout=120,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           universal_newlines=True ).stdout
+    p = subprocess.run( [ 'mn' ] + list( args ), env=env,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                        timeout=120,
+                        universal_newlines=True )
+    if p.returncode != status:
+        raise AssertionError( 'mn %s: exit status %d, not %d:\n%s' % (
+            ' '.join( args ), p.returncode, status, p.stdout ) )
+    return p.stdout
 
 
 class testMn( unittest.TestCase ):
@@ -57,8 +61,8 @@ class testMn( unittest.TestCase ):
             s.setsockopt( socket.SOL_SOCKET, socket.SO_REUSEADDR, 1 )
             s.bind( ( '127.0.0.1', 6653 ) )
             s.listen()
-            # mn prints the exception and ends with exit status 0
-            out = mn( '--controller', 'ovsc', '--test', 'build' )
+            # mn prints the exception and ends with exit status 1
+            out = mn( '--controller', 'ovsc', '--test', 'build', status=1 )
         self.assertIn( 'Please shut down the controller which is running '
                        'on port 6653', out )
         self.assertIn( 'pid=%d,' % os.getpid(), out )
