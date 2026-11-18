@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 
-"""Test the command line of mn: its choices and the error
-   for a busy controller port. The test runs the installed mn command."""
+"""Test the command line of mn: its choices, the error
+   for a busy controller port, its tests and its CLI. The test runs the
+   installed mn command."""
 
 import os
 import re
 import socket
 import subprocess
 import unittest
+
+from mininet.clean import cleanup
 
 # The choices of each option of mn
 CHOICES = {
@@ -23,13 +26,20 @@ def mn( *args ):
     "Run mn with args and return its output"
     # A wide terminal: optparse does not break the lines of the help text
     env = dict( os.environ, COLUMNS='1000' )
+    # A hung mn fails its test and does not stop the other tests
     return subprocess.run( [ 'mn' ] + list( args ), env=env, check=True,
+                           timeout=120,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            universal_newlines=True ).stdout
 
 
 class testMn( unittest.TestCase ):
     "Test the options of mn"
+
+    @staticmethod
+    def tearDown():
+        # Remove what a failed or hung mn left behind
+        cleanup()
 
     def testChoices( self ):
         "mn --help lists exactly the choices of each option"
@@ -50,6 +60,12 @@ class testMn( unittest.TestCase ):
         self.assertIn( 'Please shut down the controller which is running '
                        'on port 6653', out )
         self.assertIn( 'pid=%d,' % os.getpid(), out )
+
+    def testAll( self ):
+        "mn --test all starts the network one time"
+        out = mn( '--test', 'all' )
+        self.assertEqual( out.count( '*** Starting controller' ), 1, out )
+        self.assertNotIn( 'Caught exception', out )
 
 
 if __name__ == '__main__':

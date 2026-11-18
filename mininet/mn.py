@@ -79,7 +79,6 @@ CLI = None  # Set below if needed
 def allTest( net ):
     "Run ping and iperf tests"
     net.waitConnected()
-    net.start()
     net.ping()
     net.iperf()
 
