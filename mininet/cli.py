@@ -389,13 +389,13 @@ class CLI( Cmd ):
         "Starts or stops a switch"
         args = line.split()
         if len(args) != 2:
-            error( 'invalid number of args: switch <switch name>'
+            error( 'invalid number of args: switch <switch name> '
                    '{start, stop}\n' )
             return
         sw = args[ 0 ]
         command = args[ 1 ]
         if sw not in self.mn or self.mn.get( sw ) not in self.mn.switches:
-            error( 'invalid switch: %s\n' % args[ 1 ] )
+            error( 'invalid switch: %s\n' % sw )
         else:
             sw = args[ 0 ]
             command = args[ 1 ]

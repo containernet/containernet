@@ -8,6 +8,7 @@ import os
 import re
 import socket
 import subprocess
+import tempfile
 import unittest
 
 import mininet.cli
@@ -73,6 +74,15 @@ class testMn( unittest.TestCase ):
         out = mn( '--test', 'iperfudp' )
         self.assertNotIn( 'Caught exception', out )
         self.assertIn( "*** Results: ['10M', '", out )
+
+    def testSwitchCommand( self ):
+        "The CLI command switch names a wrong switch and shows its usage"
+        with tempfile.NamedTemporaryFile( 'w', suffix='.cli' ) as script:
+            script.write( 'switch s9 stop\nswitch s1\n' )
+            script.flush()
+            out = mn( '--pre', script.name, '--test', 'none' )
+        self.assertIn( 'invalid switch: s9\n', out )
+        self.assertIn( 'switch <switch name> {start, stop}', out )
 
     def testCliDocPrompt( self ):
         "The examples of the module text of the CLI show its prompt"
