@@ -71,7 +71,7 @@ LINKS = { 'default': Link,  # Note: overridden below
 # XXX: it would be nice if we could specify a default test, but
 # this may be tricky
 TESTS = { name: True
-          for name in ( 'pingall', 'pingpair', 'iperf', 'iperfudp' ) }
+          for name in ( 'pingall', 'pingpair', 'iperf' ) }
 
 CLI = None  # Set below if needed
 
@@ -82,16 +82,21 @@ def allTest( net ):
     net.ping()
     net.iperf()
 
+def iperfUdpTest( net, udpBw='10M' ):
+    "Run a UDP iperf test"
+    net.waitConnected()
+    net.iperf( l4Type='UDP', udpBw=udpBw )
+
 def nullTest( _net ):
     "Null 'test' (does nothing)"
     pass
 
 
-TESTS.update( all=allTest, none=nullTest, build=nullTest )
+TESTS.update( all=allTest, iperfudp=iperfUdpTest, none=nullTest,
+              build=nullTest )
 
 # Map to alternate spellings of Mininet() methods
-ALTSPELLING = { 'pingall': 'pingAll', 'pingpair': 'pingPair',
-                'iperfudp': 'iperfUdp' }
+ALTSPELLING = { 'pingall': 'pingAll', 'pingpair': 'pingPair' }
 
 def runTests( mn, options ):
     """Run tests

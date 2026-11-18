@@ -67,6 +67,12 @@ class testMn( unittest.TestCase ):
         self.assertEqual( out.count( '*** Starting controller' ), 1, out )
         self.assertNotIn( 'Caught exception', out )
 
+    def testIperfUdp( self ):
+        "mn --test iperfudp runs a UDP iperf test"
+        out = mn( '--test', 'iperfudp' )
+        self.assertNotIn( 'Caught exception', out )
+        self.assertIn( "*** Results: ['10M', '", out )
+
 
 if __name__ == '__main__':
     unittest.main()
