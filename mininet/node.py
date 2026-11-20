@@ -541,7 +541,8 @@ class Node:
 
     def deleteIntfs( self, checkName=True ):
         """Delete all of our interfaces.
-           checkName: only delete interfaces that contain our name"""
+           checkName: only delete interfaces that contain our name
+           A device of addExternal() stays, whatever its name"""
         # In theory the interfaces should go away after we shut down.
         # However, this takes time, so we're better off removing them
         # explicitly so that we won't get errors if we run before they
@@ -549,6 +550,8 @@ class Node:
         # at least with Linux kernels before 2.6.33
         for intf in list( self.intfs.values() ):
             # Protect against deleting hardware interfaces
+            if intf.external:
+                continue
             if self.ownsIntfName( intf ) or not checkName:
                 intf.delete()
                 info( '.' )

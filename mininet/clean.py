@@ -16,6 +16,7 @@ from subprocess import call
 from shlex import split
 import time
 import os
+import re
 
 from mininet.log import info
 from mininet.term import cleanUpScreens
@@ -104,6 +105,12 @@ class Cleanup:
             cmd = ';'.join( 'ip link del %s' % link
                              for link in links[ i : i + n ] )
             sh( '( %s ) 2> /dev/null' % cmd )
+
+        info( "*** Removing the veth pairs of addExternal()\n" )
+        # One delete removes both ends cnxv<n>a and cnxv<n>b
+        for end in re.findall( r'^\d+: (cnxv\d+a)[@:]',
+                               sh( 'ip -o link show' ), re.M ):
+            sh( 'ip link del ' + end )
 
         # Containernet should also cleanup pending Docker
         # Podman waits for the stop timeout before a forced removal kills

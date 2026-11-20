@@ -85,15 +85,17 @@ from time import sleep, monotonic
 from itertools import chain, groupby
 from math import ceil
 
+import docker
+
 from mininet.cli import CLI
 from mininet.log import info, error, debug, output, warn
 from mininet.node import ( Node, Docker, Host, OVSKernelSwitch,
                            DefaultController, Controller, OVSSwitch, OVSBridge )
 from mininet.nodelib import NAT
 from mininet.link import Link, Intf
-from mininet.util import ( quietRun, fixLimits, numCores, ensureRoot,
-                           macColonHex, netParse, ipAdd,
-                           waitListening )
+from mininet.util import ( quietRun, errRun, errFail, fixLimits, numCores,
+                           ensureRoot, macColonHex, netParse,
+                           ipAdd, waitListening )
 from mininet.term import cleanUpScreens, makeTerms
 
 from subprocess import Popen
@@ -1090,6 +1092,8 @@ class Containernet( Mininet ):
         # still provide any topo objects and init node lists
         Mininet.__init__(self, **params)
         self.SAPswitches = dict()
+        # addExternal(): attached device -> ( its ifindex, switch port )
+        self.externals = {}
 
     def addDocker( self, name, cls=Docker, **params ):
         """
@@ -1103,6 +1107,90 @@ class Containernet( Mininet ):
         Wrapper for removeHost. Just to be complete.
         """
         return self.removeHost(name, **params)
+
+    def addExternal( self, name, switch ):
+        """Attach a host device that exists before the lab to a switch.
+           name: a plain interface, a Linux bridge or a Docker network
+           with the bridge driver. A bridge gets a veth pair cnxv<n>a
+           (in the bridge) and cnxv<n>b (the switch port). stop() removes
+           the pair, the device and the bridge stay. A device that went
+           away and came back can be attached again.
+           switch: OVSSwitch or its name
+           returns: the switch port (Intf)"""
+        switch = switch if not isinstance( switch, str ) else self[ switch ]
+        if not isinstance( switch, OVSSwitch ):
+            raise Exception( 'addExternal: switch %s is not an OVSSwitch'
+                             % switch )
+        dev, bridge = name, None
+        if not os.path.exists( '/sys/class/net/' + name ):
+            try:
+                dnet = docker.from_env().networks.get( name )
+            except docker.errors.DockerException:
+                raise Exception(
+                    'addExternal: no device or Docker network %s. For a '
+                    'libvirt network give its bridge name: virsh net-info '
+                    '<network> shows it' % name )
+            if dnet.attrs[ 'Driver' ] != 'bridge':
+                raise Exception( 'addExternal: Docker network %s has the '
+                                 'driver %s, not bridge'
+                                 % ( name, dnet.attrs[ 'Driver' ] ) )
+            dev = ( dnet.attrs.get( 'Options' ) or {} ).get(
+                'com.docker.network.bridge.name', 'br-' + dnet.id[ :12 ] )
+            if not os.path.exists( '/sys/class/net/%s/bridge' % dev ):
+                raise Exception( 'addExternal: no bridge %s of Docker '
+                                 'network %s' % ( dev, name ) )
+        if os.path.exists( '/sys/class/net/%s/bridge' % dev ):
+            bridge = dev
+        elif errRun( 'ovs-vsctl --timeout=1 br-exists ' + dev )[ 2 ] == 0:
+            raise Exception( 'addExternal: %s is an Open vSwitch bridge'
+                             % dev )
+        elif quietRun( 'ip -4 -o address show dev ' + dev ):
+            # Protect a management interface
+            raise Exception( 'addExternal: device %s has an IPv4 address'
+                             % dev )
+        elif ( dev not in self.externals and
+               os.path.exists( '/sys/class/net/%s/master' % dev ) ):
+            # A device has one master, so Open vSwitch cannot take it. A
+            # device of ours that came back can have the master ovs-system
+            raise Exception(
+                'addExternal: device %s is already a port of %s'
+                % ( dev, os.path.basename(
+                    os.readlink( '/sys/class/net/%s/master' % dev ) ) ) )
+        with open( '/sys/class/net/%s/ifindex' % dev ) as f:
+            index = f.read().strip()
+        oldIndex, old = self.externals.get( dev, ( None, None ) )
+        if oldIndex == index:
+            raise Exception( 'addExternal: %s is already attached' % dev )
+        if old:
+            # The device went away and came back with a new index, for
+            # example after docker compose down and up: remove its old port
+            if old.name == dev:
+                old.node.detach( old )
+                old.node.delIntf( old )
+            else:
+                old.delete()  # the veth pair
+        if bridge:
+            with open( '/sys/class/net/%s/mtu' % bridge ) as f:
+                mtu = f.read().strip()
+            n = 0
+            while True:
+                end, dev = 'cnxv%da' % n, 'cnxv%db' % n
+                _out, err, ret = errRun(
+                    'ip link add %s mtu %s type veth peer name %s mtu %s'
+                    % ( end, mtu, dev, mtu ) )
+                if not ret:
+                    break
+                if 'File exists' not in err:
+                    raise Exception( 'addExternal: ' + err )
+                n += 1
+            errFail( 'ip link set %s master %s up' % ( end, bridge ) )
+        intf = Intf( dev, node=switch )
+        # The switch must not delete it, see Node.deleteIntfs()
+        intf.external = True
+        self.externals[ bridge or dev ] = ( index, intf )
+        if switch.started:
+            switch.attach( intf )
+        return intf
 
     def addExtSAP(self, sapName, sapIP, dpid=None, **params):
         """
@@ -1191,3 +1279,7 @@ class Containernet( Mininet ):
         for SAPswitch in NATswitches:
             self.removeSAPNAT(SAPswitch)
         info("\n")
+        # One delete removes both ends of a veth pair of addExternal()
+        for dev, ( _index, intf ) in self.externals.items():
+            if intf.name != dev:
+                quietRun( 'ip link del ' + intf.name )

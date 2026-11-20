@@ -37,6 +37,9 @@ class Intf:
 
     "Basic interface object that can configure itself."
 
+    # A device of addExternal(): Node.deleteIntfs() never deletes it
+    external = False
+
     def __init__( self, name, node=None, port=None, link=None,
                   mac=None, **params ):
         """name: interface name (e.g. h1-eth0)
