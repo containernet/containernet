@@ -9,9 +9,11 @@ else
   host=$1
 fi
 
-# Use sudo only if the user has no access to docker (no docker group)
+# Use sudo only if the docker command of the user does not show the host:
+# no access (no docker group), or another engine, such as rootless Podman.
+# DOCKER_HOST and a docker context of the user count, sudo drops them.
 docker=docker
-$docker ps -q > /dev/null 2>&1 || docker="sudo docker"
+docker ps --format '{{.Names}}' 2> /dev/null | grep -qx "mn.$host" || docker="sudo docker"
 container=`$docker ps --format '{{.Names}}' | grep -x "mn.$host"`
 pid=`ps ax | grep "mininet:$host$" | grep bash | grep -v mnexec | awk '{print $1};'`
 
