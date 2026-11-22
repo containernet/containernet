@@ -1079,10 +1079,13 @@ class Containernet( Mininet ):
     This class is not more than API beautification.
     """
 
-    def __init__(self, **params):
+    def __init__(self, *args, dockerNetMode=None, **params):
+        """dockerNetMode: network_mode of each addDocker() that gives
+           none, for example 'none' (None: the default of the engine)"""
+        self.dockerNetMode = dockerNetMode
         # call original Mininet.__init__ with build=False
         # still provide any topo objects and init node lists
-        Mininet.__init__(self, **params)
+        Mininet.__init__(self, *args, **params)
         # addExternal(): attached device -> ( its ifindex, switch port )
         self.externals = {}
 
@@ -1091,6 +1094,8 @@ class Containernet( Mininet ):
         Wrapper for addHost method that adds a
         Docker container as a host.
         """
+        if self.dockerNetMode is not None:
+            params.setdefault( 'network_mode', self.dockerNetMode )
         return self.addHost( name, cls=cls, **params)
 
     def removeDocker( self, name, **params):
