@@ -781,6 +781,7 @@ class Docker ( Host ):
                      'port_bindings': {},
                      'ports': [],
                      'dns': [],
+                     'extra_hosts': None,  # e.g. {'server.lab': '10.0.0.2'}
                      'ipc_mode': None,
                      'devices': [],
                      'privileged': False,
@@ -876,6 +877,7 @@ class Docker ( Host ):
             mem_limit=self.resources.get('mem_limit'),
             cpuset_cpus=self.resources.get('cpuset_cpus'),
             dns=self.dns,
+            extra_hosts=defaults['extra_hosts'],
             ipc_mode=self.ipc_mode,  # string
             devices=self.devices,  # see docker-py docu
             cap_add=self.cap_add,  # see docker-py docu

@@ -78,6 +78,21 @@ class testDockerImage( unittest.TestCase ):
         finally:
             net.stop()
 
+    def testExtraHosts( self ):
+        "extra_hosts reaches /etc/hosts, also without a Docker network"
+        net = Containernet( controller=None )
+        try:
+            for i, mode in enumerate( ( None, 'none' ) ):
+                with self.subTest( network_mode=mode ):
+                    d = net.addDocker( 'd%d' % i, dimage=IMAGE,
+                                       network_mode=mode, extra_hosts={
+                                           'server.lab': '10.0.0.2' } )
+                    self.assertEqual(
+                        d.cmd( 'getent hosts server.lab' ).split(),
+                        [ '10.0.0.2', 'server.lab' ] )
+        finally:
+            net.stop()
+
     def testSecurityOpt( self ):
         "security_opt reaches the host config and the container"
         net = Containernet( controller=None )
