@@ -13,14 +13,12 @@ nothing irreplaceable!
 from subprocess import ( Popen, PIPE, check_output as co,
                          CalledProcessError )
 from subprocess import call
-from shlex import split
 import time
 import os
 import re
 
 from mininet.log import info
 from mininet.term import cleanUpScreens
-from mininet.net import SAP_PREFIX
 from mininet.node import LOGDIR
 
 def sh( cmd ):
@@ -119,23 +117,6 @@ class Cleanup:
         cmd = ( "c=$( docker ps --filter 'label=com.containernet' -a -q ); "
                 "[ -z \"$c\" ] || { docker stop -t 0 $c; docker rm -f -v $c; }" )
         call(cmd, shell=True, stdout=open(os.devnull, 'wb'), stderr=open(os.devnull, 'wb'))
-
-        # cleanup any remaining iptables rules from external SAPs with NAT.
-        # Use the iptables tool, as Containernet.addSAPNAT() does: it sees
-        # the same tables (nftables or legacy) that the rules went to.
-        info("***  Removing SAP NAT rules\n")
-        for table, chain in ( ( 'nat', 'POSTROUTING' ), ( 'filter', 'FORWARD' ) ):
-            for rule in sh( 'iptables -t %s -S %s' % ( table, chain ) ).splitlines():
-                args = split( rule )
-                if any( opt in ( '-i', '-o' ) and intf.startswith( SAP_PREFIX )
-                        for opt, intf in zip( args, args[ 1: ] ) ):
-                    # "-S" prints the rule in the input format of
-                    # iptables-restore, so give it back to that tool
-                    rule = '-D' + rule[ 2: ]
-                    info( 'iptables -t %s %s\n' % ( table, rule ) )
-                    Popen( [ 'iptables-restore', '--noflush' ], stdin=PIPE
-                           ).communicate( ( '*%s\n%s\nCOMMIT\n' %
-                                            ( table, rule ) ).encode() )
 
         info( "*** Cleanup complete.\n" )
 
