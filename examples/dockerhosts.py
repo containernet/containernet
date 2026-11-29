@@ -31,7 +31,7 @@ def topology():
     d3 = net.addHost(
         'd3', ip='11.0.0.253', cls=Docker, dimage="containernet_example:debian13", cpu_shares=20)
     # using advanced features like volumes and exposed ports
-    net.addDocker('d5', dimage="containernet_example:debian13", volumes=["/:/mnt/vol1:rw"], ports=[9999], port_bindings={9999: 9999}, publish_all_ports=True)
+    d5 = net.addDocker('d5', dimage="containernet_example:debian13", volumes=["/:/mnt/vol1:rw"], ports=[9999], port_bindings={9999: 9999}, publish_all_ports=True)
 
     info('*** Adding switch\n')
     s1 = net.addSwitch('s1')
@@ -48,6 +48,7 @@ def topology():
     # try to add a second interface to a docker container
     net.addLink(d2, s3, params1={"ip": "11.0.0.254/8"})
     net.addLink(d3, s3)
+    net.addLink(d5, s1)
 
     info('*** Starting network\n')
     net.start()
