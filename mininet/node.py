@@ -804,8 +804,9 @@ class Docker ( Host ):
         defaults['cap_add'] = list( defaults['cap_add'] )
         # The engine takes a name in any case, with or without CAP_
         caps = { c.upper().removeprefix( 'CAP_' ) for c in defaults['cap_add'] }
-        # net_admin for the network setup of Mininet.
-        for cap in ( 'net_admin', ):
+        # net_admin for the network setup of Mininet. Docker gives net_raw
+        # by default, Podman does not. ping needs it.
+        for cap in ( 'net_admin', 'net_raw' ):
             if cap.upper() not in caps:
                 defaults['cap_add'] += [ cap ]
 

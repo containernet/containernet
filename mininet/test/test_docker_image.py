@@ -129,8 +129,9 @@ class testDockerImage( unittest.TestCase ):
             net.stop()
 
     def testCapAddNoDuplicates( self ):
-        """cap_add keeps the entries of the caller and adds net_admin
-           only if no entry names it, in any case, with or without CAP_"""
+        """cap_add keeps the entries of the caller and adds net_admin and
+           net_raw only if no entry names them, in any case, with or
+           without CAP_"""
         net = Containernet( controller=None )
         try:
             for i, caps in enumerate( ( [ 'NET_ADMIN', 'NET_RAW' ],
@@ -145,7 +146,8 @@ class testDockerImage( unittest.TestCase ):
                               for c in got ]
                     self.assertEqual( len( names ), len( set( names ) ),
                                       got )
-                    self.assertIn( 'NET_ADMIN', names, got )
+                    self.assertLessEqual( { 'NET_ADMIN', 'NET_RAW' },
+                                          set( names ), got )
                     self.assertEqual( d.cap_add[ :len( caps ) ], caps )
         finally:
             net.stop()
