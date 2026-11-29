@@ -934,6 +934,13 @@ class Docker ( Host ):
         # fetch information about new container
         self.dcinfo = self.dcli.inspect_container(self.dc)
         self.did = self.dcinfo.get("Id")
+        # Podman leaves out the DNS servers of a container without a
+        # network. Write them, as Docker does.
+        if self.dns and self.network_mode == 'none':
+            sh = ('[ "$(sed -n "s/^nameserver //p" /etc/resolv.conf)" = "$(printf "%s\\n" "$@")" ] || '
+                  'printf "nameserver %s\\n" "$@" > /etc/resolv.conf')
+            self.dcli.exec_start(self.dcli.exec_create(
+                self.dc, ['sh', '-c', sh, 'sh'] + list(self.dns), user='root'))
 
         # call original Node.__init__
         Host.__init__(self, name, **kwargs)
