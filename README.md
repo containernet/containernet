@@ -30,6 +30,8 @@ Containernet comes with two installation and deployment options.
 
 This option is the most flexible. Your machine should run at least Ubuntu **22.04 LTS** and **Python3**.
 
+It also works on Debian 13.
+
 First install Ansible:
 
 ```bash
