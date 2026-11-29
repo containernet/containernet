@@ -2,13 +2,14 @@
 
 """Test nodes and links: the batch startup of Open vSwitch, the Linux
    bridge, the CPU-limited host, the Docker host, and the
-   control shell of a node: cleanup() of a running node and the fds
-   of the shells."""
+   control shell of a node: cleanup() of a running node, the fds of
+   the shells, and services that outlive the script."""
 
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -222,6 +223,34 @@ class testNodes( unittest.TestCase ):
                 self.assertNotIn( node, Node.inToNode.values() )
                 self.assertNotIn( node, Node.outToNode.values() )
             self.assertEqual( ptys(), before )
+
+    def testServicesOutliveScript( self ):
+        """A service of cmdDetached() and a service of cmd() keep running
+           after the script exits without net.stop(), also after
+           cleanup() of the host"""
+        script = ( 'import sys\n'
+                   'from mininet.net import Containernet\n'
+                   'net = Containernet( controller=None )\n'
+                   'd1 = net.addDocker( "d1", dimage="%s" )\n'
+                   'd1.cmdDetached( "sleep 1001" )\n'
+                   'd1.cmd( "sleep 1002 &" )\n'
+                   'if sys.argv[ 1 ] == "cleanup":\n'
+                   '    d1.cleanup()\n' % IMAGE )
+        client = docker.from_env()
+        for how in 'exit', 'cleanup':
+            with self.subTest( how=how ):
+                try:
+                    child = subprocess.run(
+                        [ sys.executable, '-c', script, how ],
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                        universal_newlines=True, timeout=120 )
+                    self.assertEqual( child.returncode, 0, child.stdout )
+                    top = client.containers.get( 'mn.d1' ).top()
+                    cmds = [ p[ -1 ] for p in top[ 'Processes' ] ]
+                    self.assertIn( 'sleep 1001', cmds )
+                    self.assertIn( 'sleep 1002', cmds )
+                finally:
+                    cleanup()
 
 
 if __name__ == '__main__':

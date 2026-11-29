@@ -1103,6 +1103,20 @@ class Docker ( Host ):
         self.sendCmd( *args, **kwargs )
         return self.waitOutput( verbose )
 
+    def cmdDetached( self, *args ):
+        """Run a command in bash in the container through the engine,
+           without the control shell and its pty, and return at once.
+           For a service or a setup command without output: no call
+           waits on its files, and it keeps running when the script
+           exits without net.stop(). Its output goes nowhere.
+           args: command and arguments, as for cmd()
+           returns: the ID of the exec, for self.dcli.exec_inspect()"""
+        cmd = ' '.join( str( arg ) for arg in args )
+        execId = self.dcli.exec_create( self.dc, [ 'bash', '-c', cmd ],
+                                        stdout=False, stderr=False )
+        self.dcli.exec_start( execId, detach=True )
+        return execId[ 'Id' ]
+
     def netCmd( self, *args, **_kwargs ):
         """Run a command of the network setup on this machine in the
            network namespace of the container: the image needs no ip,
