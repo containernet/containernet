@@ -164,6 +164,19 @@ class testAddExternal( unittest.TestCase ):
         self.stop()
         self.assertEqual( veths(), [] )
 
+    def testDockerNetworkWithoutContainer( self ):
+        """A Docker network without a container: Docker has its bridge,
+           Podman makes it with the first container of the network"""
+        sh( 'docker network create --subnet 10.9.0.0/24 ' + DNET )
+        engine = subprocess.check_output( [ 'docker', '--version' ],
+                                          universal_newlines=True )
+        if engine.startswith( 'podman' ):
+            with self.assertRaisesRegex( Exception, 'Start a container in '
+                                         'the network first' ):
+                self.net.addExternal( DNET, self.s1 )
+        else:
+            self.net.addExternal( DNET, self.s1 )
+
     def testAttachAfterStart( self ):
         "A bridge attachment to the running switch"
         self.addD1()
