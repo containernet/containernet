@@ -75,9 +75,10 @@ Things to do:
 """
 
 from signal import signal, SIGINT, SIG_IGN
-from subprocess import Popen, PIPE, STDOUT
+from subprocess import Popen, PIPE, STDOUT, DEVNULL
 import os
 from random import randrange
+from shlex import quote
 import sys
 import re
 from itertools import groupby
@@ -89,7 +90,7 @@ from mininet.link import Link, Intf
 from mininet.net import Mininet
 from mininet.topo import LinearTopo
 from mininet.topolib import TreeTopo
-from mininet.util import quietRun, errRun, decode
+from mininet.util import quietRun, errRun, decode, makeIntfPair
 from mininet.examples.clustercli import CLI
 from mininet.log import setLogLevel, debug, info, error
 from mininet.clean import addCleanupCallback
@@ -132,8 +133,13 @@ class ClusterCleanup( object ):
                 # Handled by mininet.clean.cleanup()
                 continue
             else:
+                # mn is in the venv, which is not on the PATH of sudo.
+                # Give it our PATH: the servers use the same install path.
+                # The shell of su and the remote shell both parse it.
+                remote = 'sudo env %s mn -c' % quote(
+                    'PATH=' + os.environ[ 'PATH' ] )
                 cmd = [ 'su', user, '-c',
-                        'ssh %s@%s sudo mn -c' % ( user, server ) ]
+                        'ssh %s@%s %s' % ( user, server, quote( remote ) ) ]
                 info( cmd, '\n' )
                 info( quietRun( cmd ) )
 
@@ -179,7 +185,8 @@ class RemoteMixin( object ):
         self.splitInit = splitInit
         if self.user and self.server != 'localhost':
             self.dest = '%s@%s' % ( self.user, self.serverIP )
-            self.sshcmd = [ 'sudo', '-E', '-u', self.user ] + self.sshbase
+            self.sshcmd = [ 'sudo', '--preserve-env=SSH_AUTH_SOCK',
+                            '-u', self.user ] + self.sshbase
             if self.controlPath:
                 self.sshcmd += [ '-o', 'ControlPath=' + self.controlPath,
                                  '-o', 'ControlMaster=auto',
@@ -230,7 +237,8 @@ class RemoteMixin( object ):
         params = { 'stdin': PIPE,
                    'stdout': PIPE,
                    'stderr': STDOUT,
-                   'sudo': True }
+                   'sudo': True,
+                   'preexec_fn': self._ignoreSignal }
         params.update( opts )
         return self._popen( *cmd, **params )
 
@@ -239,6 +247,10 @@ class RemoteMixin( object ):
            in root namespace
            args: string or list of strings
            returns: stdout and stderr"""
+        # rpopen() runs a list. A shell option (from
+        # OVSSwitch.batchShutdown) would make Popen run only its
+        # first word, so drop it.
+        opts.pop( 'shell', None )
         popen = self.rpopen( *cmd, **opts )
         # info( 'RCMD: POPEN:', popen, '\n' )
         # These loops are tricky to get right.
@@ -254,8 +266,10 @@ class RemoteMixin( object ):
 
     @staticmethod
     def _ignoreSignal():
-        "Detach from process group to ignore all signals"
-        os.setpgrp()
+        """Detach from the terminal to ignore all its signals.
+           A new process group in the same session is not enough:
+           sudo then stops on SIGTTOU when it uses the terminal"""
+        os.setsid()
 
     def _popen( self, cmd, sudo=True, tt=True, **params):
         """Spawn a process on a remote node
@@ -266,7 +280,7 @@ class RemoteMixin( object ):
             cmd = cmd.split()
         if self.isRemote:
             if sudo:
-                cmd = [ 'sudo', '-E' ] + cmd
+                cmd = [ 'sudo' ] + cmd
             if tt:
                 cmd = self.sshcmd + cmd
             else:
@@ -274,11 +288,18 @@ class RemoteMixin( object ):
                 sshcmd = list( self.sshcmd )
                 sshcmd.remove( '-tt' )
                 cmd = sshcmd + cmd
+            # Local nodes get it only in rpopen(): a process group
+            # leader makes 'mnexec -d' fork and exit, and Node.cmd()
+            # then restarts the shell that it thinks has died
+            params.update( preexec_fn=self._ignoreSignal )
+            # Else ssh reads the stdin of Mininet (popen() gives
+            # none): the keys that the user types at the CLI
+            params.setdefault( 'stdin', DEVNULL )
         else:
             if self.user and not sudo:
                 # Drop privileges
-                cmd = [ 'sudo', '-E', '-u', self.user ] + cmd
-        params.update( preexec_fn=self._ignoreSignal )
+                cmd = [ 'sudo', '--preserve-env=SSH_AUTH_SOCK',
+                        '-u', self.user ] + cmd
         debug( '_popen', cmd, '\n' )
         popen = super( RemoteMixin, self )._popen( cmd, **params )
         return popen
@@ -388,9 +409,11 @@ class RemoteLink( Link ):
         server1 = getattr( node1, 'server', 'localhost' )
         server2 = getattr( node2, 'server', 'localhost' )
         if server1 == server2:
-            # Link within same server
-            return Link.makeIntfPair( intfname1, intfname2, addr1, addr2,
-                                      node1, node2, deleteIntfs=deleteIntfs )
+            # Link within same server: make it on that server
+            runCmd = None if server1 == 'localhost' else node1.rcmd
+            return makeIntfPair( intfname1, intfname2, addr1, addr2,
+                                 node1, node2, deleteIntfs=deleteIntfs,
+                                 runCmd=runCmd )
         # Otherwise, make a tunnel
         self.tunnel = self.makeTunnel( node1, node2, intfname1, intfname2,
                                        addr1, addr2 )
@@ -444,12 +467,18 @@ class RemoteLink( Link ):
         if ch != '@':
             ch += decode( tunnel.stdout.read() )
             cmd = ' '.join( cmd )
-            raise Exception( 'makeTunnel:\n'
-                             'Tunnel setup failed for '
-                             '%s:%s' % ( node1, node1.dest ) + ' to '
-                             '%s:%s\n' % ( node2, node2.dest ) +
-                             'command was: %s' % cmd + '\n' +
-                             'result was: ' + ch )
+            msg = ( 'makeTunnel:\n'
+                    'Tunnel setup failed for '
+                    '%s:%s' % ( node1, node1.dest ) + ' to '
+                    '%s:%s\n' % ( node2, node2.dest ) +
+                    'command was: %s' % cmd + '\n' +
+                    'result was: ' + ch )
+            # The ssh server refused the tunnel or could not open it
+            if 'Tunnel forwarding failed' in ch:
+                msg += ( '\nThe ssh server of %s must allow tunnels: '
+                         'PermitTunnel yes in its sshd_config'
+                         % node2.serverIP )
+            raise Exception( msg )
         # 3. Move interfaces if necessary
         for node in node1, node2:
             if not self.moveIntf( 'tap9', node ):
@@ -515,9 +544,11 @@ class RemoteGRELink( RemoteLink ):
         server1 = getattr( node1, 'server', 'localhost' )
         server2 = getattr( node2, 'server', 'localhost' )
         if server1 == server2:
-            # Link within same server
-            Link.makeIntfPair( intfname1, intfname2, addr1, addr2,
-                               node1, node2, deleteIntfs=deleteIntfs )
+            # Link within same server: make it on that server
+            runCmd = None if server1 == 'localhost' else node1.rcmd
+            makeIntfPair( intfname1, intfname2, addr1, addr2,
+                          node1, node2, deleteIntfs=deleteIntfs,
+                          runCmd=runCmd )
             # Need to reduce the MTU of all emulated hosts to 1450 for GRE
             # tunneling, otherwise packets larger than 1400 bytes cannot be
             # successfully transmitted through the tunnel.
@@ -621,7 +652,7 @@ class RoundRobinPlacer( Placer ):
             node: node"""
         assert node  # please pylint
         # This may be slow with lots of servers
-        server = self.servers[ self.__next__ ]
+        server = self.servers[ self.next ]
         self.next = ( self.next + 1 ) % len( self.servers )
         return server
 
@@ -800,7 +831,7 @@ class MininetCluster( Mininet ):
                 continue
             info( server, '' )
             dest = '%s@%s' % ( self.user, ip )
-            cmd = [ 'sudo', '-E', '-u', self.user ]
+            cmd = [ 'sudo', '--preserve-env=SSH_AUTH_SOCK', '-u', self.user ]
             cmd += self.sshcmd + [ '-n', dest, 'sudo true' ]
             debug( ' '.join( cmd ), '\n' )
             _out, _err, code = errRun( cmd )
@@ -813,8 +844,11 @@ class MininetCluster( Mininet ):
             error( '*** Server precheck failed.\n'
                    '*** Make sure that the above ssh command works'
                    ' correctly.\n'
-                   '*** You may also need to run mn -c on all nodes, and/or\n'
-                   '*** use sudo -E.\n' )
+                   '*** You may also need to run mn -c on all nodes.\n'
+                   '*** If your ssh key is in an ssh agent, give the agent'
+                   ' to root, for example:\n'
+                   '*** sudo env PATH=$PATH SSH_AUTH_SOCK=$SSH_AUTH_SOCK'
+                   ' mn --cluster ...\n' )
             sys.exit( 1 )
         info( '\n' )
 
