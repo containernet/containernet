@@ -5,7 +5,7 @@ This contains additional Node types which you may find to be useful.
 """
 
 from mininet.node import Node, Switch
-from mininet.log import info, warn
+from mininet.log import warn
 from mininet.moduledeps import pathCheck
 from mininet.util import quietRun
 
@@ -84,23 +84,21 @@ class NAT( Node ):
         self.flush = flush
         self.forwardState = self.cmd( 'sysctl -n net.ipv4.ip_forward' ).strip()
 
-    def setManualConfig( self, intf ):
-        """Prevent network-manager/networkd from messing with our interface
-           by specifying manual configuration in /etc/network/interfaces"""
-        cfile = '/etc/network/interfaces'
-        line = '\niface %s inet manual\n' % intf
-        try:
-            with open( cfile ) as f:
-                config = f.read()
-        except IOError:
-            config = ''
-        if ( line ) not in config:
-            info( '*** Adding "' + line.strip() + '" to ' + cfile + '\n' )
-            with open( cfile, 'a' ) as f:
-                f.write( line )
-            # Probably need to restart network manager to be safe -
-            # hopefully this won't disconnect you
-            self.cmd( 'service network-manager restart || netplan apply' )
+    def rules( self ):
+        """Return the NAT rules as ( table, add option, rule ) tuples.
+           Each rule has a comment with the node name, so that iptables
+           -C and -D find only the rules of this node."""
+        intf, subnet = self.localIntf, self.subnet
+        tag = '-m comment --comment mininet-nat:%s' % self.name
+        return [ ( 'filter', '-I', 'FORWARD -i %s -d %s %s -j DROP' %
+                   ( intf, subnet, tag ) ),
+                 ( 'filter', '-A', 'FORWARD -i %s -s %s %s -j ACCEPT' %
+                   ( intf, subnet, tag ) ),
+                 ( 'filter', '-A', 'FORWARD -o %s -d %s %s -j ACCEPT' %
+                   ( intf, subnet, tag ) ),
+                 ( 'nat', '-A',
+                   "POSTROUTING -s %s '!' -d %s %s -j MASQUERADE" %
+                   ( subnet, subnet, tag ) ) ]
 
     # pylint: disable=arguments-differ
     def config( self, **params ):
@@ -109,9 +107,6 @@ class NAT( Node ):
         if not self.localIntf:
             self.localIntf = self.defaultIntf()
 
-        self.setManualConfig( self.localIntf )
-
-        # Now we can configure manually without interference
         super( NAT, self).config( **params )
 
         if self.flush:
@@ -123,32 +118,20 @@ class NAT( Node ):
             self.cmd( 'iptables -P OUTPUT ACCEPT' )
             self.cmd( 'iptables -P FORWARD DROP' )
 
-        # Install NAT rules
-        self.cmd( 'iptables -I FORWARD',
-                  '-i', self.localIntf, '-d', self.subnet, '-j DROP' )
-        self.cmd( 'iptables -A FORWARD',
-                  '-i', self.localIntf, '-s', self.subnet, '-j ACCEPT' )
-        self.cmd( 'iptables -A FORWARD',
-                  '-o', self.localIntf, '-d', self.subnet, '-j ACCEPT' )
-        self.cmd( 'iptables -t nat -A POSTROUTING',
-                  '-s', self.subnet, "'!'", '-d', self.subnet,
-                  '-j MASQUERADE' )
+        # Install NAT rules. config() runs again when build() configures
+        # the hosts after configDefault(), so add only the missing rules.
+        for table, add, rule in self.rules():
+            self.cmd( 'iptables -t', table, '-C', rule,
+                      '|| iptables -t', table, add, rule )
 
         # Instruct the kernel to perform forwarding
         self.cmd( 'sysctl net.ipv4.ip_forward=1' )
 
     def terminate( self ):
         "Stop NAT/forwarding between Mininet and external network"
-        # Remote NAT rules
-        self.cmd( 'iptables -D FORWARD',
-                   '-i', self.localIntf, '-d', self.subnet, '-j DROP' )
-        self.cmd( 'iptables -D FORWARD',
-                  '-i', self.localIntf, '-s', self.subnet, '-j ACCEPT' )
-        self.cmd( 'iptables -D FORWARD',
-                  '-o', self.localIntf, '-d', self.subnet, '-j ACCEPT' )
-        self.cmd( 'iptables -t nat -D POSTROUTING',
-                  '-s', self.subnet, '\'!\'', '-d', self.subnet,
-                  '-j MASQUERADE' )
+        # Remove NAT rules
+        for table, _add, rule in self.rules():
+            self.cmd( 'iptables -t', table, '-D', rule )
         # Put the forwarding state back to what it was
         self.cmd( 'sysctl net.ipv4.ip_forward=%s' % self.forwardState )
         super( NAT, self ).terminate()
