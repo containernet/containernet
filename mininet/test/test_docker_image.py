@@ -93,6 +93,23 @@ class testDockerImage( unittest.TestCase ):
         finally:
             net.stop()
 
+    def testCgroupns( self ):
+        "cgroupns gives the container the cgroup namespace of its choice"
+        net = Containernet( controller=None )
+        try:
+            for mode in ( 'private', 'host' ):
+                with self.subTest( cgroupns=mode ):
+                    d = net.addDocker( 'd' + mode, dimage=IMAGE,
+                                       cgroupns=mode )
+                    hc = d.dcli.inspect_container( d.dc )[ 'HostConfig' ]
+                    self.assertEqual( hc[ 'CgroupnsMode' ], mode )
+                    # A private namespace has its cgroup as the root
+                    own = d.cmd( 'cat /proc/self/cgroup' ).strip()
+                    self.assertEqual( own == '0::/', mode == 'private',
+                                      own )
+        finally:
+            net.stop()
+
     def testSecurityOpt( self ):
         "security_opt reaches the host config and the container"
         net = Containernet( controller=None )

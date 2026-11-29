@@ -793,6 +793,7 @@ class Docker ( Host ):
                      'device_requests': [],
                      'runtime': None,  # e.g. 'nvidia'
                      'cgroup_parent': None,  # None: the default of Docker
+                     'cgroupns': None,  # 'private' or 'host', None: the default
                      'security_opt': None,  # e.g. ['apparmor=unconfined']
                      }
         defaults.update( kwargs )
@@ -884,6 +885,7 @@ class Docker ( Host ):
             sysctls=self.sysctls,   # see docker-py docu
             storage_opt=self.storage_opt,
             cgroup_parent=defaults['cgroup_parent'],
+            cgroupns=defaults['cgroupns'],
             security_opt=defaults['security_opt'],
             shm_size=self.shm_size,
             nano_cpus=self.nano_cpus,
