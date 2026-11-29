@@ -795,6 +795,8 @@ class Docker ( Host ):
                      'cgroup_parent': None,  # None: the default of Docker
                      'cgroupns': None,  # 'private' or 'host', None: the default
                      'security_opt': None,  # e.g. ['apparmor=unconfined']
+                     'stop_signal': None,  # e.g. 'SIGRTMIN+3', None: the default
+                     'stop_timeout': 0,  # seconds after the stop signal, 0: kill at once
                      }
         defaults.update( kwargs )
 
@@ -837,6 +839,7 @@ class Docker ( Host ):
         self.storage_opt = defaults['storage_opt']
         self.runtime = defaults['runtime']
         self.privileged = defaults['privileged']
+        self.stop_timeout = defaults['stop_timeout']
 
         # setup docker client
         # self.dcli = docker.APIClient(base_url='unix://var/run/docker.sock')
@@ -920,6 +923,7 @@ class Docker ( Host ):
             labels=['com.containernet'],
             volumes=[self._get_volume_mount_name(v) for v in self.volumes if self._get_volume_mount_name(v) is not None],
             hostname=name,
+            stop_signal=defaults['stop_signal'],
         )
 
         # start the container
@@ -1063,8 +1067,9 @@ class Docker ( Host ):
             return
         try:
             # Podman waits for the stop timeout of the container before a
-            # forced removal kills it, Docker kills at once
-            self.dcli.stop(self.dc, timeout=0)
+            # forced removal kills it, Docker kills at once. stop_timeout
+            # gives the main process that time after the stop signal.
+            self.dcli.stop(self.dc, timeout=self.stop_timeout)
             self.dcli.remove_container(self.dc, force=True, v=True)
         except docker.errors.APIError:
             warn("Warning: API error during container removal.\n")

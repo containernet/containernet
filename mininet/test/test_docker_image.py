@@ -1,12 +1,16 @@
 """Test the image and the container settings of Docker hosts: a failed
    pull raises, a host without limits gets no update call, a host
-   publishes no port on the addresses of the host by default,
-   security_opt and cap_add reach the container, rm=True removes only
-   the container of the exact name, mn -c removes the anonymous volumes,
-   and start() runs ENTRYPOINT and CMD of the image as Docker does."""
+   publishes no port on the addresses of the host by default, the stop
+   signal reaches the main process of a container, security_opt and
+   cap_add reach the container, rm=True removes only the container of
+   the exact name, mn -c removes the anonymous volumes, and start() runs
+   ENTRYPOINT and CMD of the image as Docker does."""
 
 import io
+import os
 import shlex
+import shutil
+import tempfile
 import time
 import unittest
 from unittest import mock
@@ -179,6 +183,30 @@ class testDockerImage( unittest.TestCase ):
         self.assertEqual( len( volumes() - before ), 1 )
         cleanup()
         self.assertEqual( volumes() - before, set() )
+
+    def testStopSignal( self ):
+        """stop_signal reaches the main process of the container, and
+           stop_timeout gives it the time to react before the kill"""
+        out = tempfile.mkdtemp()
+        # bash as PID 1 ignores each signal without a trap. The trap
+        # takes 2 seconds, so a kill at once leaves no marker.
+        main = ( "trap 'sleep 2; touch /out/stopped; exit' SIGRTMIN+3; "
+                 "while :; do sleep 1 & wait; done" )
+        try:
+            net = Containernet( controller=None )
+            try:
+                d = net.addDocker( 'd1', dimage=IMAGE,
+                                   dcmd=[ 'bash', '-c', main ],
+                                   volumes=[ out + ':/out' ],
+                                   stop_signal='SIGRTMIN+3',
+                                   stop_timeout=20 )
+                config = d.dcli.inspect_container( d.dc )[ 'Config' ]
+                self.assertEqual( config.get( 'StopSignal' ), 'SIGRTMIN+3' )
+            finally:
+                net.stop()
+            self.assertTrue( os.path.exists( os.path.join( out, 'stopped' ) ) )
+        finally:
+            shutil.rmtree( out )
 
     def testImageCmd( self ):
         """The shell splits the command of imageCmd() into the argument
