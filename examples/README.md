@@ -57,8 +57,8 @@ by subclassing Topo, and how to run a series of tests on it.
 
 #### linuxrouter.py:
 
-This example shows how to create and configure a router in Mininet
-that uses Linux IP forwarding.
+This example shows a router in Mininet that uses Linux IP forwarding.
+The router is `LinuxRouter` of `mininet.nodelib`. It forwards IPv4 and IPv6.
 
 #### mobility.py:
 

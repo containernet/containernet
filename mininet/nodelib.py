@@ -69,6 +69,30 @@ class LinuxBridge( Switch ):
                 warn( 'Warning: Linux bridge may not work with', out, '\n' )
 
 
+class LinuxRouter( Node ):
+    """A Node that forwards IPv4 and IPv6 between its interfaces.
+       terminate() puts the forwarding settings back"""
+
+    keys = ( 'net.ipv4.ip_forward', 'net.ipv6.conf.all.forwarding' )
+
+    def __init__( self, name, **params ):
+        super( LinuxRouter, self ).__init__( name, **params )
+        # A kernel without IPv6 has no IPv6 key: it stays out
+        state = ( ( k, self.cmd( 'sysctl -n -e', k ).strip() )
+                  for k in self.keys )
+        self.forwardState = { k: v for k, v in state if v }
+
+    # pylint: disable=arguments-differ
+    def config( self, **params ):
+        super( LinuxRouter, self ).config( **params )
+        self.cmd( 'sysctl -qw', *( '%s=1' % k for k in self.forwardState ) )
+
+    def terminate( self ):
+        self.cmd( 'sysctl -qw', *( '%s=%s' % kv
+                                   for kv in self.forwardState.items() ) )
+        super( LinuxRouter, self ).terminate()
+
+
 class NAT( Node ):
     "NAT: Provides connectivity to external network"
 

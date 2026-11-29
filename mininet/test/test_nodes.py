@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 """Test nodes and links: the batch startup of Open vSwitch, the Linux
-   bridge, the CPU-limited host, the Docker host, and the
+   bridge, the Linux router, the CPU-limited host, the Docker host, and the
    control shell of a node: cleanup() of a running node, the fds of
    the shells, and services that outlive the script."""
 
@@ -22,7 +22,7 @@ from mininet.clean import cleanup
 from mininet.net import Containernet, Mininet
 from mininet.node import ( CPULimitedHost, Controller, Docker, Node, OVSBridge,
                            OVSSwitch, RemoteController )
-from mininet.nodelib import LinuxBridge
+from mininet.nodelib import LinuxBridge, LinuxRouter
 from mininet.topo import LinearTopo
 from mininet.util import errRun
 
@@ -175,6 +175,49 @@ class testNodes( unittest.TestCase ):
         finally:
             net.stop()
         self.assertEqual( prio, '0' )
+
+    def testLinuxRouter( self ):
+        """LinuxRouter forwards IPv4 and IPv6 and puts the forwarding
+           settings of its namespace back at the stop"""
+        net = Mininet( controller=None )
+        r0 = net.addHost( 'r0', cls=LinuxRouter, ip=None )
+        h1 = net.addHost( 'h1', ip='10.1.0.2/24', defaultRoute='via 10.1.0.1' )
+        h2 = net.addHost( 'h2', ip='10.2.0.2/24', defaultRoute='via 10.2.0.1' )
+        net.addLink( h1, r0, params2={ 'ip': '10.1.0.1/24' } )
+        net.addLink( h2, r0, params2={ 'ip': '10.2.0.1/24' } )
+        before = [ r0.forwardState[ k ] for k in LinuxRouter.keys ]
+        # A new namespace has IPv6 forwarding off
+        self.assertIn( '0', before )
+        # The handle keeps the namespace of r0 after its stop
+        ns = os.open( '/proc/%d/ns/net' % r0.pid, os.O_RDONLY )
+        try:
+            net.start()
+            for node, intf, addr, gw in (
+                    ( h1, 'h1-eth0', '2001:db8:1::2/64', '2001:db8:1::1' ),
+                    ( h2, 'h2-eth0', '2001:db8:2::2/64', '2001:db8:2::1' ),
+                    ( r0, 'r0-eth0', '2001:db8:1::1/64', None ),
+                    ( r0, 'r0-eth1', '2001:db8:2::1/64', None ) ):
+                node.cmd( 'ip -6 address add %s dev %s nodad' % ( addr, intf ) )
+                if gw:
+                    node.cmd( 'ip -6 route add default via ' + gw )
+            during = r0.cmd( 'sysctl -n', *LinuxRouter.keys ).split()
+            loss4 = net.ping( [ h1, h2 ] )
+            # The first packet can wait seconds for neighbor discovery: a
+            # ping each second, until one reply or 5 seconds
+            out6 = h1.cmd( 'ping -6 -c 1 -w 5 2001:db8:2::2' )
+            net.stop()
+            after = subprocess.check_output(
+                [ 'nsenter', '--net=/proc/self/fd/%d' % ns, 'sysctl', '-n',
+                  *LinuxRouter.keys ], pass_fds=( ns, ),
+                universal_newlines=True ).split()
+        finally:
+            os.close( ns )
+            net.stop()
+        self.assertEqual( during, [ '1', '1' ] )
+        self.assertEqual( loss4, 0.0 )
+        # A reply through the router: one hop less
+        self.assertIn( 'ttl=63', out6 )
+        self.assertEqual( after, before )
 
     def testCleanupLiveNodes( self ):
         """cleanup() closes the control shell of a running container and
