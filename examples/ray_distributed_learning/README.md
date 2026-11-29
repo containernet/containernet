@@ -126,8 +126,7 @@ head python train.py [options]
 
 The available options for the script are:
 
-- `--address`: The address to use for Ray (default: None).
-- `--num-workers` or `-n`: Sets the number of workers for training (default: 3).
+- `--num-workers` or `-n`: Sets the number of workers for training (default: 3). One worker is the parameter server, so the minimum is 2.
 - `--epochs`: Set the number of epochs for training (default: 3).
 - `--lr`: Set the learning rate (default: 0.01).
 - `--batch-size`: Set the batch size for training (default: 64).
@@ -136,10 +135,12 @@ The available options for the script are:
 - `--dataset`: Set the dataset to use, with available choices: `mnist`, `fashion_mnist`, `cifar100` (default: "mnist").
 - `--algorithm`: Set the distributed training algorithm (required), with available choices: `ps_sync`, `ps_async`. The parameter server will always be assigned to the ray head node, and the workers will be assigned to ray workers.
 
-For example, to run the script with 3 workers, 50 iterations, a learning rate of 0.02, the "lenet" model, GPU training enabled, the "mnist" dataset, and the synchronous parameter server algorithm, use the following command:
+For example, to run the script with 3 workers, 50 epochs, a learning rate of 0.02, the "lenet" model, GPU training enabled, the "mnist" dataset, and the synchronous parameter server algorithm, use the following command:
 
 ```bash
-head python train.py --num-workers 3 --iter 50 --lr 0.02 --model lenet --use-gpu --dataset mnist --algorithm ps_sync
+head python train.py --num-workers 3 --epochs 50 --lr 0.02 --model lenet --use-gpu --dataset mnist --algorithm ps_sync
 ```
 
 This will create one parameter server and two workers.
+
+You can also open the Ray dashboard in your browser at `http://localhost:8265` to monitor the training process.
