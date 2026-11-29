@@ -1,0 +1,11 @@
+# A Compose project as it comes, with no setting for Containernet. The
+# example image has no web server, so web serves its marker over TFTP.
+services:
+  web:
+    image: containernet_example:debian13
+    command: >-
+      sh -c 'echo "marker of the service web" > /srv/marker &&
+      exec dnsmasq -k --port=0 --enable-tftp --tftp-root=/srv --user=root'
+  worker:
+    image: containernet_example:debian13
+    command: sleep infinity

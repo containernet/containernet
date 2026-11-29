@@ -1,0 +1,16 @@
+# The override file for the lab: a fixed bridge name and subnet for the
+# network of the project. Docker gives the services addresses from the
+# lower half of the subnet, the lab uses the upper half.
+networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: cnet-app0
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.0/25
+services:
+  web:
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
