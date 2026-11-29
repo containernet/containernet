@@ -1,4 +1,4 @@
-#!/usr/bin/python2
+#!/usr/bin/env python3
 
 """
 Convert simple documentation to epydoc/pydoctor-compatible markup
@@ -6,8 +6,6 @@ Convert simple documentation to epydoc/pydoctor-compatible markup
 
 from sys import stdin, stdout, argv
 import os
-from tempfile import mkstemp
-from subprocess import call
 
 import re
 
@@ -72,14 +70,11 @@ def funTest():
 
 def fixLines( lines, fid ):
     for line in lines:
-        os.write( fid, fixLine( line ) )
+        os.write( fid, fixLine( line ).encode() )
 
 if __name__ == '__main__':
     if False:
         funTest()
-    infile = open( argv[1] )
-    outfid, outname = mkstemp()
-    fixLines( infile.readlines(), outfid )
+    infile = open( argv[1], encoding='utf-8' )
+    fixLines( infile.readlines(), stdout.fileno() )
     infile.close()
-    os.close( outfid )
-    call( [ 'doxypy', outname ] )

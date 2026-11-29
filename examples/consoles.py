@@ -26,9 +26,18 @@ Bob Lantz, April 2010
 """
 
 import re
+import sys
+from select import select
+from signal import signal, SIGINT, SIG_IGN
+from time import time
 
 # pylint: disable=import-error
-from Tkinter import Frame, Button, Label, Text, Scrollbar, Canvas, Wm, READABLE
+if sys.version_info[0] == 2:
+    from Tkinter import ( Frame, Button, Label, Text, Scrollbar, Canvas,
+                          Wm, READABLE )
+else:
+    from tkinter import ( Frame, Button, Label, Text, Scrollbar, Canvas,
+                          Wm, READABLE )
 
 from mininet.log import setLogLevel
 from mininet.topolib import TreeNet
@@ -157,11 +166,14 @@ class Console( Frame ):
         "Are we waiting for output?"
         return self.node.waiting
 
-    def waitOutput( self ):
-        "Wait for any remaining output."
-        while self.node.waiting:
-            # A bit of a trade-off here...
-            self.handleReadable( self, timeoutms=1000)
+    def waitOutput( self, timeout=5 ):
+        "Wait for any remaining output, for about timeout seconds at most."
+        end = time() + timeout
+        while self.node.waiting and time() < end:
+            # node.monitor() does not keep its timeout: its poll also
+            # reports a writable shell, and the read then blocks
+            if select( [ self.node.stdout ], [], [], 1 )[ 0 ]:
+                self.handleReadable( self )
             self.update()
 
     def clear( self ):
@@ -353,7 +365,7 @@ class ConsoleApp( Frame ):
         for node in nodes:
             console = Console( f, self.net, node, title=title )
             consoles.append( console )
-            row = index / width
+            row = index // width
             column = index % width
             console.grid( row=row, column=column, sticky='nsew' )
             index += 1
@@ -431,14 +443,22 @@ class ConsoleApp( Frame ):
             ip = consoles[ i ].node.IP()
             console.sendCmd( 'iperf -t 99999 -i 1 -c ' + ip )
 
-    def stop( self, wait=True ):
-        "Interrupt all hosts."
-        consoles = self.consoles[ 'hosts' ].consoles
+    def stop( self, wait=True, kill=False ):
+        """Interrupt all nodes that run a command.
+           kill: kill all children of a node shell that stays busy,
+                 also its background jobs (only before network.stop())"""
+        consoles = [ console for name in ( 'hosts', 'switches', 'controllers' )
+                     for console in self.consoles[ name ].consoles
+                     if console.waiting() ]
         for console in consoles:
             console.handleInt()
         if wait:
             for console in consoles:
                 console.waitOutput()
+                if kill and console.waiting():
+                    # The command ignores Ctrl-C, so kill it
+                    quietRun( 'pkill -9 -P %d' % console.node.pid )
+                    console.waitOutput()
         self.setOutputHook( None )
         # Shut down any iperfs that might still be running
         quietRun( 'killall -9 iperf' )
@@ -465,6 +485,13 @@ if __name__ == '__main__':
     setLogLevel( 'info' )
     network = TreeNet( depth=2, fanout=4 )
     network.start()
-    app = ConsoleApp( network, width=4 )
-    app.mainloop()
-    network.stop()
+    app = None
+    try:
+        app = ConsoleApp( network, width=4 )
+        app.mainloop()
+    finally:
+        # The stop ends in a few seconds; a second Ctrl-C must not cut it
+        signal( SIGINT, SIG_IGN )
+        if app is not None:
+            app.stop( kill=True )
+        network.stop()

@@ -205,7 +205,6 @@ function mn_doc {
     if ! $install doxygen-latex; then
         echo "doxygen-latex not needed"
     fi
-    sudo pip install doxypy
 }
 
 # The following will cause a full OF install, covering:
@@ -758,10 +757,10 @@ function all {
         printf "       install.sh -fnpv\n\n"
         exit 3
     fi
-    echo "Installing all packages except for -eix (doxypy, ivs, nox-classic)..."
+    echo "Installing all packages except for -eix (doxygen, ivs, nox-classic)..."
     kernel
     mn_deps
-    # Skip mn_doc (doxypy/texlive/fonts/etc.) because it's huge
+    # Skip mn_doc (doxygen/texlive/fonts/etc.) because it's huge
     # mn_doc
     of
     install_wireshark
