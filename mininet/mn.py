@@ -16,7 +16,8 @@ import os
 import sys
 import time
 
-from optparse import OptionParser  # pylint: disable=deprecated-module
+from optparse import ( OptionParser,  # pylint: disable=deprecated-module
+                       SUPPRESS_HELP )
 from sys import exit  # pylint: disable=redefined-builtin
 
 from mininet.clean import cleanup
@@ -32,7 +33,8 @@ from mininet.link import Link, TCLink, OVSLink
 from mininet.topo import ( SingleSwitchTopo, LinearTopo,
                            SingleSwitchReversedTopo, MinimalTopo )
 from mininet.topolib import TreeTopo, TorusTopo
-from mininet.util import customClass, specialClass, splitArgs, buildTopo
+from mininet.util import ( customClass, specialClass, splitArgs, buildTopo,
+                           removed )
 
 
 # built in topologies, created only when run
@@ -139,6 +141,10 @@ def version( *_args ):
     "Print Mininet version and exit"
     output( "%s\n" % VERSION )
     exit()
+
+def removedOption( _option, optStr, *_args ):
+    "Stop at an option that 4.0 removed"
+    raise Exception( removed( optStr ) )
 
 
 class MininetRunner:
@@ -271,6 +277,12 @@ class MininetRunner:
         opts.add_option( '--twait', '-t', action='store', type='int',
                          dest='wait',
                          help='timed wait (s) for switches to connect' )
+        # The options that 4.0 removed: an error, no help text
+        opts.add_option( '--cluster', '--placement', type='string',
+                         action='callback', callback=removedOption,
+                         help=SUPPRESS_HELP )
+        opts.add_option( '--innamespace', action='callback',
+                         callback=removedOption, help=SUPPRESS_HELP )
 
         self.options, self.args = opts.parse_args()
 
@@ -318,17 +330,19 @@ class MininetRunner:
                     info( '*** Falling back to OVS Bridge\n' )
                     opts.switch = 'ovsbr'
                 elif opts.switch not in ( 'ovsbr', 'lxbr' ):
+                    # A removed or unknown switch gets its own error
+                    customClass( SWITCHES, opts.switch, 'switch' )
                     raise Exception( "Could not find a default controller "
                                      "for switch %s" %
                                      opts.switch )
 
         topo = buildTopo( TOPOS, opts.topo )
-        switch = customClass( SWITCHES, opts.switch )
-        host = customClass( HOSTS, opts.host )
-        controller = [ customClass( CONTROLLERS, c )
+        switch = customClass( SWITCHES, opts.switch, 'switch' )
+        host = customClass( HOSTS, opts.host, 'host' )
+        controller = [ customClass( CONTROLLERS, c, 'controller' )
                        for c in opts.controller ]
 
-        link = customClass( LINKS, opts.link )
+        link = customClass( LINKS, opts.link, 'link' )
 
         if self.validate:
             self.validate( opts )

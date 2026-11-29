@@ -563,15 +563,56 @@ def splitArgs( argstr ):
         kwargs[ key ] = makeNumeric( val )
     return fn, args, kwargs
 
-def customClass( classes, argStr ):
+
+# The common parts that 4.0 removed. README-beta.md lists all of them.
+REMOVED = {
+    '--switch user': 'Use --switch ovs.',
+    '--switch ivs': 'Use --switch ovs.',
+    '--controller ref': 'Use --controller default.',
+    '--controller nox': 'Use --controller remote.',
+    '--controller ryu': 'Use --controller remote.',
+    '--host rt': 'Use --host cfs.',
+    '--link tcu': 'Use --link tc.',
+    '--cluster': 'Containernet 4 runs a lab on one server.',
+    '--placement': 'Containernet 4 runs a lab on one server.',
+    '--innamespace': 'Leave it out.',
+    'mininet.node.UserSwitch': 'Use OVSSwitch.',
+    'mininet.node.IVSSwitch': 'Use OVSSwitch.',
+    'mininet.node.NOX': 'Use RemoteController or Controller( command=... ).',
+    'mininet.node.Ryu': 'Use RemoteController or Controller( command=... ).',
+    'mininet.link.TCULink': 'Use TCLink.',
+}
+
+def removed( name ):
+    "Return the error text for a removed part, or None"
+    if name not in REMOVED:
+        return None
+    return ( '%s was removed in Containernet 4.0. %s See "Removed parts '
+             'and their replacements" in README-beta.md.' %
+             ( name, REMOVED[ name ] ) )
+
+def removedAttr( module ):
+    "Return a module __getattr__ that names the replacement of a removed class"
+    def getattr_( name ):
+        text = removed( '%s.%s' % ( module, name ) )
+        # "from module import name" keeps the text of an ImportError only
+        if text:
+            raise ImportError( text, name=module )
+        raise AttributeError( 'module %r has no attribute %r' %
+                              ( module, name ) )
+    return getattr_
+
+def customClass( classes, argStr, option=None ):
     """Return customized class based on argStr
     The args and key/val pairs in argStr will be automatically applied
     when the generated class is later used.
+    option: the option of mn, for the text of a removed choice
     """
     cname, args, kwargs = splitArgs( argStr )
     cls = classes.get( cname, None )
     if not cls:
-        raise Exception( "error: %s is unknown - please specify one of %s" %
+        raise Exception( removed( '--%s %s' % ( option, cname ) ) or
+                         "error: %s is unknown - please specify one of %s" %
                          ( cname, classes.keys() ) )
     if not args and not kwargs:
         return cls

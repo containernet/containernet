@@ -27,7 +27,7 @@ Link: basic link class for creating veth pairs
 import re
 
 from mininet.log import info, error, debug
-from mininet.util import canonicalIntfName, makeIntfPair
+from mininet.util import canonicalIntfName, makeIntfPair, removedAttr
 
 # Make pylint happy:
 # pylint: disable=too-many-arguments
@@ -596,3 +596,6 @@ class TCLink( Link ):
         kwargs.setdefault( 'cls1', TCIntf )
         kwargs.setdefault( 'cls2', TCIntf )
         Link.__init__( self, *args, **kwargs)
+
+
+__getattr__ = removedAttr( __name__ )

@@ -53,7 +53,7 @@ from time import sleep
 from mininet.log import info, error, warn, debug
 from mininet.util import ( quietRun, errRun, errFail, moveIntf, isShellBuiltin,
                            numCores, retry, mountCgroups,
-                           getincrementaldecoder, which,
+                           getincrementaldecoder, which, removedAttr,
                            canonicalIntfName, IFNAMELEN )
 from mininet.moduledeps import pathCheck
 from mininet.link import Link, Intf, TCIntf, OVSIntf
@@ -1996,3 +1996,6 @@ def parse_build_output(output):
         for item in line.values():
             output_str += str(item)
     return output_str
+
+
+__getattr__ = removedAttr( __name__ )

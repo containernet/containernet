@@ -23,6 +23,22 @@ CHOICES = {
     'topo': 'linear minimal reversed single torus tree',
 }
 
+# The removed choices and options of mn and the text of their replacement
+REMOVED = {
+    '--switch user': 'Use --switch ovs.',
+    '--switch ivs': 'Use --switch ovs.',
+    '--controller ref': 'Use --controller default.',
+    '--controller nox': 'Use --controller remote.',
+    '--controller ryu': 'Use --controller remote.',
+    '--host rt': 'Use --host cfs.',
+    '--link tcu': 'Use --link tc.',
+    '--cluster': 'Containernet 4 runs a lab on one server.',
+    '--placement': 'Containernet 4 runs a lab on one server.',
+    '--innamespace': 'Leave it out.',
+}
+# The removed options that take a value
+VALUES = { '--cluster': 'a,b', '--placement': 'random' }
+
 
 def mn( *args, status=0 ):
     "Run mn with args, check its exit status and return its output"
@@ -54,6 +70,20 @@ class testMn( unittest.TestCase ):
             m = re.search( r'--%s=\w+\s+([\w|]+)\[,param=value' % option, out )
             self.assertTrue( m, 'no choices of --%s in:\n%s' % ( option, out ) )
             self.assertEqual( m.group( 1 ).split( '|' ), choices.split() )
+
+    def testRemoved( self ):
+        "Each removed choice and option of mn names its replacement"
+        for name, use in REMOVED.items():
+            with self.subTest( name=name ):
+                # The error comes before mn builds the network
+                args = name.split() + VALUES.get( name, '' ).split()
+                out = mn( *args, '--test', 'none', status=1 )
+                self.assertIn( '%s was removed in Containernet 4.0. %s See '
+                               '"Removed parts and their replacements" in '
+                               'README-beta.md.' % ( name, use ), out )
+        out = mn( '--help' )
+        for option in ( '--cluster', '--placement', '--innamespace' ):
+            self.assertNotIn( option, out )
 
     def testBusyPort( self ):
         "mn stops and names the process that listens on its controller port"
