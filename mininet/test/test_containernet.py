@@ -743,9 +743,14 @@ class testCustomTopologies( unittest.TestCase ):
         # In order to test the NAT we spin up another network on the host which
         # is only accessible through a NAT in the Mininet network.
         dockerClient = docker.from_env()
+        # A Mininet host reaches the subnet 10.0.0.0/8 directly, not through
+        # the NAT. So the network needs a subnet outside of it. Podman would
+        # take 10.89.0.0/24.
         network = dict(
             name="test-nat-network",
             driver="bridge",
+            ipam=docker.types.IPAMConfig(
+                pool_configs=[docker.types.IPAMPool(subnet="172.31.254.0/24")]),
             labels={"com.containernet": ""}
         )
         # Docker 28 and later block routed access from outside the bridge
