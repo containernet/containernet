@@ -1,5 +1,5 @@
 """MostUsedLinkFaultController implements a fault injector that injects faults on the link that had the most traffic during the last run
- For details, see FaultControllersREADME.md"""
+ For details, see FaultyControllers.md"""
 import asyncio
 import re
 import sys

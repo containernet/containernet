@@ -7,8 +7,9 @@ author: Brandon Heller (brandonh@stanford.edu)
 To see options:
   sudo mn -h
 
-Example to pull custom params (topo, switch, etc.) from a file:
-  sudo mn --custom ~/mininet/custom/custom_example.py
+Example to pull custom params (topo, switch, etc.) from a file,
+run in the containernet directory:
+  sudo mn --custom examples/vlanhost.py --host vlan,vlan=1000
 """
 
 import os

@@ -1,5 +1,5 @@
 """RandomLinkFaultController implements a fault injector that injects faults on randomly chosen links.
- For details, see FaultControllersREADME.md"""
+ For details, see FaultyControllers.md"""
 import asyncio
 import random
 import re

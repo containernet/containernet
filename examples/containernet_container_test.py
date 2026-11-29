@@ -2,7 +2,7 @@
 """
 This topology is used to test the compatibility of different Docker images.
 The images to be tested can be found in 'examples/example-containers'.
-They are build with './build.sh'
+They are build with 'sudo ./build.sh'
 """
 from mininet.net import Containernet
 from mininet.node import Controller
