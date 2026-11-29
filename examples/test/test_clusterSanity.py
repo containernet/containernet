@@ -9,7 +9,7 @@ from mininet.util import pexpect
 
 class clusterSanityCheck( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def testClusterPingAll( self ):
         p = pexpect.spawn( 'python -m mininet.examples.clusterSanity' )
@@ -17,7 +17,7 @@ class clusterSanityCheck( unittest.TestCase ):
         p.sendline( 'py net.waitConnected()' )
         p.expect( self.prompt )
         p.sendline( 'pingall' )
-        p.expect ( '(\d+)% dropped' )
+        p.expect ( r'(\d+)% dropped' )
         percent = int( p.match.group( 1 ) ) if p.match else -1
         self.assertEqual( percent, 0 )
         p.expect( self.prompt )

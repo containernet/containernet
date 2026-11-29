@@ -9,11 +9,11 @@ from mininet.util import pexpect
 
 class testBind( unittest.TestCase ):
 
-    prompt = 'mininet>'
+    prompt = 'containernet>'
 
     def setUp( self ):
         self.net = pexpect.spawn( 'python -m mininet.examples.bind' )
-        self.net.expect( "Private Directories: \[([\w\s,'/]+)\]" )
+        self.net.expect( r"Private Directories: \[([\w\s,'/]+)\]" )
         self.directories = []
         # parse directories from mn output
         for d in self.net.match.group(1).split(', '):

@@ -13,7 +13,7 @@ version = 'Mininet ' + run( 'PYTHONPATH=. mininet/mn.py --version 2>&1', shell=T
 version = version.strip()
 
 # Find all Mininet path references
-lines = run( "egrep -or 'Mininet [0-9\.\+]+\w*' *", shell=True )
+lines = run( r"egrep -or 'Mininet [0-9\.\+]+\w*' *", shell=True )
 
 error = False
 

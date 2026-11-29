@@ -10,7 +10,7 @@ from mininet.clean import sh
 
 class testSSHD( unittest.TestCase ):
 
-    opts = [ '\(yes/no\)\?', 'refused', 'Welcome|\$|#', pexpect.EOF, pexpect.TIMEOUT ]
+    opts = [ r'\(yes/no\)\?', 'refused', r'Welcome|\$|#', pexpect.EOF, pexpect.TIMEOUT ]
 
     def connected( self, ip ):
         "Log into ssh server, check banner, then exit"
@@ -43,7 +43,7 @@ class testSSHD( unittest.TestCase ):
                 '-o StrictModes=no -o UseDNS=no -u0' )
         # run example with custom sshd args
         self.net = pexpect.spawn( cmd )
-        self.net.expect( 'mininet>' )
+        self.net.expect( 'containernet>' )
 
     def testSSH( self ):
         "Verify that we can ssh into all hosts (h1 to h4)"
