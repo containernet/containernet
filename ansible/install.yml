@@ -5,6 +5,9 @@
   vars:
     # Set it, so that Ansible does not discover the interpreter and warn about it
     ansible_python_interpreter: /usr/bin/python3
+    # The container engine: docker or podman. Set it with
+    # -e containernet_engine=podman. Podman support is best effort.
+    containernet_engine: docker
     # Docker has apt repositories for Ubuntu and Debian only. Other
     # Ubuntu-based distributions use the Ubuntu repository of their Ubuntu
     # release. Other Debian-based distributions use the Debian repository
@@ -13,6 +16,32 @@
     docker_repo_os: "{{ ansible_facts['distribution'] | lower if ansible_facts['distribution'] in ['Ubuntu', 'Debian'] else ('ubuntu' if ubuntu_codename.stdout else 'debian') }}"
     docker_repo_suite: "{{ ansible_facts['distribution_release'] if ansible_facts['distribution'] in ['Ubuntu', 'Debian'] else (ubuntu_codename.stdout or docker_fallback_release) }}"
   tasks:
+    - name: Check the container engine
+      ansible.builtin.assert:
+        that: containernet_engine in ['docker', 'podman']
+        fail_msg: "containernet_engine must be docker or podman, not {{ containernet_engine }}"
+
+    - name: Check the Podman version of the distribution
+      when: containernet_engine == 'podman'
+      block:
+        - name: Update the apt cache
+          ansible.builtin.apt:
+            update_cache: true
+
+        - name: Get the candidate version of podman
+          ansible.builtin.shell:
+            cmd: "apt-cache policy podman | sed -n 's/^ *Candidate: //p'"
+          register: podman_candidate
+          changed_when: false
+          check_mode: false
+
+        - name: Stop if the distribution has no Podman 5.1 or later
+          ansible.builtin.fail:
+            msg: "Containernet needs Podman 5.1 or later. This distribution offers podman {{ podman_candidate.stdout or '(none)' }}."
+          when: >-
+            podman_candidate.stdout in ['', '(none)'] or
+            podman_candidate.stdout | regex_replace('^[0-9]+:', '') is version('5.1', '<')
+
     - name: Install the packages
       ansible.builtin.apt:
         name:
@@ -59,10 +88,17 @@
     # Docker CE conflicts with docker.io and moby-engine. An installed Docker stays.
     - name: Install Docker CE from the Docker apt repository
       when:
+        - containernet_engine == 'docker'
         - "'docker-ce' not in ansible_facts['packages']"
         - "'docker.io' not in ansible_facts['packages']"
         - "'moby-engine' not in ansible_facts['packages']"
       block:
+        # Docker CE would remove podman-docker and break a Podman install
+        - name: Stop if Podman is installed
+          ansible.builtin.fail:
+            msg: Podman is installed. Run the playbook with -e containernet_engine=podman.
+          when: "'podman-docker' in ansible_facts['packages']"
+
         - name: Download the Docker apt key
           ansible.builtin.get_url:
             url: "https://download.docker.com/linux/{{ docker_repo_os }}/gpg"
@@ -96,9 +132,53 @@
           # Check mode does not write the repository file, so docker-ce is not found
           ignore_errors: "{{ ansible_check_mode }}"
 
+    - name: Install Podman from the distribution
+      when: containernet_engine == 'podman'
+      block:
+        # Both claim the docker command and the Docker socket
+        - name: Stop if Docker is installed
+          ansible.builtin.fail:
+            msg: Docker is installed. Remove it before you install Podman.
+          when: "'docker-ce' in ansible_facts['packages'] or
+                 'docker.io' in ansible_facts['packages'] or
+                 'moby-engine' in ansible_facts['packages']"
+
+        # podman-docker gives the docker command and the link /run/docker.sock
+        - name: Install Podman, podman-docker and podman-compose
+          ansible.builtin.apt:
+            name:
+              - podman
+              - podman-docker
+              - podman-compose
+
+        # Without it, each docker command prints a note to stderr. Containernet
+        # starts the shell of each container with docker exec and reads stderr.
+        - name: Quiet the note of the docker command of Podman
+          ansible.builtin.copy:
+            dest: /etc/containers/nodocker
+            content: ""
+            mode: "0644"
+
+        # Docker pulls a short image name such as user/image from Docker Hub.
+        # Without a search registry, Podman refuses the short name.
+        - name: Search short image names on Docker Hub, as Docker does
+          ansible.builtin.copy:
+            dest: /etc/containers/registries.conf.d/50-containernet.conf
+            content: |
+              unqualified-search-registries = ["docker.io"]
+            mode: "0644"
+
+        # The Docker API of Podman, which the Python code uses
+        - name: Start the Podman API socket and enable it at boot
+          ansible.builtin.service:
+            name: podman.socket
+            state: started
+            enabled: true
+
     # Docker enables them at boot only on Debian and Ubuntu. A system preset
     # can disable new services (Kali disables containerd).
     - name: Start Docker and containerd and enable them at boot
+      when: containernet_engine == 'docker'
       ansible.builtin.service:
         name: "{{ item }}"
         state: started
