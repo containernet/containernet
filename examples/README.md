@@ -136,3 +136,10 @@ connectivity using `ping`.
 
 An example of how to subclass Host to use a VLAN on its primary interface.
 
+#### vmnet.py:
+
+This example attaches the networks of VMs to a lab with `net.addExternal()`.
+Each attached switch is one segment with one container.
+A router connects the segments.
+A `dnsmasq` container can serve DHCP and DNS on the segments.
+
