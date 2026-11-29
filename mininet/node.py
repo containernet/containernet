@@ -59,16 +59,17 @@ import signal
 import select
 import docker
 import json
-from distutils.version import StrictVersion
+from functools import wraps
 from re import findall
-from subprocess import Popen, PIPE, check_output
+from subprocess import Popen, PIPE
 from sys import exit  # pylint: disable=redefined-builtin
 from time import sleep
 
 from mininet.log import info, error, warn, debug
 from mininet.util import ( quietRun, errRun, errFail, moveIntf, isShellBuiltin,
                            numCores, retry, mountCgroups, BaseString, decode,
-                           encode, getincrementaldecoder, Python3, which )
+                           encode, getincrementaldecoder, Python3, which,
+                           versionTuple )
 from mininet.moduledeps import moduleDeps, pathCheck, TUN
 from mininet.link import Link, Intf, TCIntf, OVSIntf
 
@@ -846,8 +847,8 @@ class Docker ( Host ):
             cap_add=self.cap_add,  # see docker-py docu
             sysctls=self.sysctls,   # see docker-py docu
             storage_opt=self.storage_opt,
-            # Assuming Docker uses the systemd driver, we set the parent to safely
-            # access cgroups when modifying resource limits.
+            # Assuming Docker uses the systemd driver, the containers get
+            # their own slice.
             # If you're using cgroupfs use /docker instead
             # cgroup_parent='/docker'
             cgroup_parent='mininetcgroup.slice',
@@ -1179,11 +1180,11 @@ class Docker ( Host ):
         self.dcli.update_container(self.dc, **resources_filtered)
 
 
-    def updateCpuLimit(self, cpu_quota=-1, cpu_period=-1, cpu_shares=-1, cores=None):
+    def updateCpuLimit(self, cpu_quota=None, cpu_period=-1, cpu_shares=-1, cores=None):
         """
         Update CPU resource limitations.
-        This method allows to update resource limitations at runtime by bypassing the Docker API
-        and directly manipulating the cgroup options.
+        This method allows to update resource limitations at runtime through the Docker API,
+        which applies them to the container's cgroup (v1 or v2).
         Args:
             cpu_quota: cfs quota us
             cpu_period: cfs period us
@@ -1192,24 +1193,25 @@ class Docker ( Host ):
                 Cores 0, 1, 2, and 16
         """
         # see https://www.kernel.org/doc/Documentation/scheduler/sched-bwc.txt
-
+        resources = {}
         # also negative values can be set for cpu_quota (uncontrained setting)
         # just check if value is a valid integer
-        if isinstance(cpu_quota, int):
-            self.resources['cpu_quota'] = self.cgroupSet("cfs_quota_us", cpu_quota)
-        if cpu_period >= 0:
-            self.resources['cpu_period'] = self.cgroupSet("cfs_period_us", cpu_period)
-        if cpu_shares >= 0:
-            self.resources['cpu_shares'] = self.cgroupSet("shares", cpu_shares)
+        if isinstance(cpu_quota, int) and cpu_quota != 0:
+            resources['cpu_quota'] = cpu_quota
+        if cpu_period > 0:
+            resources['cpu_period'] = cpu_period
+        if cpu_shares > 0:
+            resources['cpu_shares'] = cpu_shares
         if cores:
-            self.dcli.update_container(self.dc, cpuset_cpus=cores)
-            # quota, period ad shares can also be set by this line. Usable for future work.
+            resources['cpuset_cpus'] = cores
+        self.dcli.update_container(self.dc, **resources)
+        self.resources.update(resources)
 
     def updateMemoryLimit(self, mem_limit=-1, memswap_limit=-1):
         """
         Update Memory resource limitations.
-        This method allows to update resource limitations at runtime by bypassing the Docker API
-        and directly manipulating the cgroup options.
+        This method allows to update resource limitations at runtime through the Docker API,
+        which applies them to the container's cgroup (v1 or v2).
 
         Args:
             mem_limit: memory limit in bytes
@@ -1217,54 +1219,20 @@ class Docker ( Host ):
 
         """
         # see https://www.kernel.org/doc/Documentation/scheduler/sched-bwc.txt
-        if mem_limit >= 0:
-            self.resources['mem_limit'] = self.cgroupSet("limit_in_bytes", mem_limit, resource="memory")
-        if memswap_limit >= 0:
-            self.resources['memswap_limit'] = self.cgroupSet("memsw.limit_in_bytes", memswap_limit, resource="memory")
-
-
-    def cgroupSet(self, param, value, resource='cpu'):
-        """
-        Directly manipulate the resource settings of the Docker container's cgrpup.
-        Args:
-            param: parameter to set, e.g., cfs_quota_us
-            value: value to set
-            resource: resource name: cpu
-
-        Returns: value that was set
-
-        """
-        cmd = 'cgset -r %s.%s=%s docker/%s' % (
-            resource, param, value, self.did)
-        debug(cmd + "\n")
-        try:
-            check_output(cmd, shell=True)
-        except:
-            error("Problem writing cgroup setting %r\n" % cmd)
-            return
-        nvalue = int(self.cgroupGet(param, resource))
-        if nvalue != value:
-            error('*** error: cgroupSet: %s set to %s instead of %s\n'
-                  % (param, nvalue, value))
-        return nvalue
-
-    def cgroupGet(self, param, resource='cpu'):
-        """
-        Read cgroup values.
-        Args:
-            param: parameter to read, e.g., cfs_quota_us
-            resource: resource name: cpu / memory
-
-        Returns: value
-
-        """
-        cmd = 'cgget -r %s.%s docker/%s' % (
-            resource, param, self.did)
-        try:
-            return int(check_output(cmd, shell=True).split()[-1])
-        except:
-            error("Problem reading cgroup info: %r\n" % cmd)
-            return -1
+        resources = {}
+        if mem_limit > 0:
+            resources['mem_limit'] = mem_limit
+        if memswap_limit > 0:
+            resources['memswap_limit'] = memswap_limit
+        elif mem_limit > 0:
+            # Docker refuses a memory limit above the swap limit unless
+            # the swap limit comes with it. A container without a swap
+            # limit (0 or -1) keeps an unlimited swap.
+            hostConfig = self.dcli.inspect_container(self.dc)['HostConfig']
+            if hostConfig['MemorySwap'] <= 0:
+                resources['memswap_limit'] = -1
+        self.dcli.update_container(self.dc, **resources)
+        self.resources.update(resources)
 
 
 class CPULimitedHost( Host ):
@@ -1272,16 +1240,24 @@ class CPULimitedHost( Host ):
     "CPU limited host"
 
     def __init__( self, name, sched='cfs', **kwargs ):
-        Host.__init__( self, name, **kwargs )
         # Initialize class if necessary
         if not CPULimitedHost.inited:
             CPULimitedHost.init()
+        # cgroup v2 has no cpuacct (cpu does the accounting) and no RT
+        # bandwidth control
+        cpu = 'cpu,cpuacct'
+        if self.cgversion == 'cgroup2':
+            if sched == 'rt':
+                raise Exception( "sched='rt' needs cgroup v1: cgroup v2"
+                                 " has no real-time CPU controller\n" )
+            cpu = 'cpu'
+        Host.__init__( self, name, **kwargs )
         # Create a cgroup and move shell into it
-        self.cgroup = 'cpu,cpuacct,cpuset:/' + self.name
+        self.cgroup = cpu + ',cpuset:/' + self.name
         errFail( 'cgcreate -g ' + self.cgroup )
         # We don't add ourselves to a cpuset because you must
         # specify the cpu and memory placement first
-        errFail( 'cgclassify -g cpu,cpuacct:/%s %s' % ( self.name, self.pid ) )
+        errFail( 'cgclassify -g %s:/%s %s' % ( cpu, self.name, self.pid ) )
         # BL: Setting the correct period/quota is tricky, particularly
         # for RT. RT allows very small quotas, but the overhead
         # seems to be high. CFS has a mininimum quota of 1 ms, but
@@ -1322,8 +1298,12 @@ class CPULimitedHost( Host ):
            args: Popen() args, single list, or string
            kwargs: Popen() keyword args"""
         # Tell mnexec to execute command in our cgroup
-        mncmd = kwargs.pop( 'mncmd', [ 'mnexec', '-g', self.name,
-                                       '-da', str( self.pid ) ] )
+        mncmd = [ 'mnexec', '-g', self.name, '-da', str( self.pid ) ]
+        if self.cgversion == 'cgroup2':
+            # mnexec -g only knows cgroup v1, so let cgexec do it
+            mncmd = [ 'cgexec', '-g', 'cpu:/' + self.name,
+                      'mnexec', '-da', str( self.pid ) ]
+        mncmd = kwargs.pop( 'mncmd', mncmd )
         # if our cgroup is not given any cpu time,
         # we cannot assign the RR Scheduler.
         if self.sched == 'rt':
@@ -1404,6 +1384,9 @@ class CPULimitedHost( Host ):
         if not sched:
             sched = self.sched
         if sched == 'rt':
+            if self.cgversion == 'cgroup2':
+                raise Exception( "sched='rt' needs cgroup v1: cgroup v2"
+                                 " has no real-time CPU controller\n" )
             if not f or f < 0:
                 raise Exception( 'Please set a positive CPU fraction'
                                  ' for sched=rt\n' )
@@ -1413,8 +1396,20 @@ class CPULimitedHost( Host ):
         else:
             return
         # Set cgroup's period and quota
-        setPeriod = self.cgroupSet( pstr, period )
-        setQuota = self.cgroupSet( qstr, quota )
+        if self.cgversion == 'cgroup2':
+            # cgroup v2 has both in cpu.max: '<quota> <period>', where
+            # quota 'max' means unlimited
+            value = '%s %s' % ( 'max' if quota < 0 else quota, period )
+            quietRun( [ 'cgset', '-r', 'cpu.max=' + value, '/' + self.name ] )
+            nvalue = quietRun( 'cgget -n -v -r cpu.max /' + self.name ).strip()
+            if nvalue != value:
+                error( '*** error: setCPUFrac: cpu.max set to %s'
+                       ' instead of %s\n' % ( nvalue, value ) )
+            setQuota, setPeriod = [ -1 if v == 'max' else int( v )
+                                    for v in nvalue.split() ]
+        else:
+            setPeriod = self.cgroupSet( pstr, period )
+            setQuota = self.cgroupSet( qstr, quota )
         if sched == 'rt':
             # Set RT priority if necessary
             sched = self.chrt()
@@ -1422,16 +1417,19 @@ class CPULimitedHost( Host ):
 
     def setCPUs( self, cores, mems=0 ):
         "Specify (real) cores that our cgroup can run on"
-        if not cores:
+        if cores is None:
             return
         if isinstance( cores, list ):
             cores = ','.join( [ str( c ) for c in cores ] )
-        self.cgroupSet( resource='cpuset', param='cpus',
-                        value=cores )
         # Memory placement is probably not relevant, but we
-        # must specify it anyway
-        self.cgroupSet( resource='cpuset', param='mems',
-                        value=mems)
+        # must specify it anyway. The kernel shows a list such as
+        # '0,1' as '0-1', so check the exit code, not the value.
+        for param, value in ( ( 'cpus', cores ), ( 'mems', mems ) ):
+            _out, err, exitcode = errRun( 'cgset -r cpuset.%s=%s /%s' % (
+                param, value, self.name ) )
+            if exitcode:
+                error( '*** error: setCPUs: cpuset.%s=%s: %s\n' % (
+                    param, value, err.strip() ) )
         # We have to do this here after we've specified
         # cpus and mems
         errFail( 'cgclassify -g cpuset:/%s %s' % (
@@ -1450,11 +1448,12 @@ class CPULimitedHost( Host ):
         return r
 
     inited = False
+    cgversion = 'cgroup'
 
     @classmethod
     def init( cls ):
         "Initialization for CPULimitedHost class"
-        mountCgroups()
+        cls.cgversion = mountCgroups()
         cls.inited = True
 
 
@@ -1545,7 +1544,6 @@ class Switch( Node ):
            deleteIntfs: delete interfaces? (True)"""
         if deleteIntfs:
             self.deleteIntfs()
-        self.terminate()
 
     def __repr__( self ):
         "More informative string representation"
@@ -1651,6 +1649,9 @@ class UserSwitch( Switch ):
            deleteIntfs: delete interfaces? (True)"""
         self.cmd( 'kill %ofdatapath' )
         self.cmd( 'kill %ofprotocol' )
+        # Wait for the end of both, so that a start() after this stop()
+        # finds the socket and the listen port free
+        self.cmd( 'wait %ofdatapath %ofprotocol' )
         super( UserSwitch, self ).stop( deleteIntfs )
 
 
@@ -1679,11 +1680,25 @@ class OVSSwitch( Switch ):
         self._uuids = []  # controller UUIDs
         self.batch = batch
         self.commands = []  # saved commands for batch startup
+        self.started = False  # True from start() to stop()
 
         # add a prefix to the name of the deployed switch, to find it back easier later
         prefix = params.get('prefix', '')
         self.deployed_name = prefix + name
 
+    def __init_subclass__( cls, **kwargs ):
+        """Set the started flag also after the start() of a subclass
+           that does not call OVSSwitch.start()"""
+        super( OVSSwitch, cls ).__init_subclass__( **kwargs )
+        start = cls.__dict__.get( 'start' )
+        if start:
+            @wraps( start )
+            def startFlag( self, *args, **params ):
+                "Run start(), then set the started flag"
+                result = start( self, *args, **params )
+                self.started = True
+                return result
+            cls.start = startFlag
 
     @classmethod
     def setup( cls ):
@@ -1710,8 +1725,7 @@ class OVSSwitch( Switch ):
     @classmethod
     def isOldOVS( cls ):
         "Is OVS ersion < 1.10?"
-        return ( StrictVersion( cls.OVSVersion ) <
-                 StrictVersion( '1.10' ) )
+        return versionTuple( cls.OVSVersion ) < ( 1, 10 )
 
     def dpctl( self, *args ):
         "Run ovs-ofctl command"
@@ -1828,6 +1842,8 @@ class OVSSwitch( Switch ):
                           for name, target in clist )
         # Controller ID list
         cids = ','.join( '@%s' % name for name, _target in clist )
+        # The new controller records get new UUIDs
+        self._uuids = []
         # Try to delete any existing bridges with the same name
         if not self.isOldOVS():
             cargs += ' -- --if-exists del-br %s' % self.deployed_name
@@ -1841,6 +1857,7 @@ class OVSSwitch( Switch ):
         if not self.batch:
             for intf in self.intfList():
                 self.TCReapply( intf )
+        self.started = True
 
     # This should be ~ int( quietRun( 'getconf ARG_MAX' ) ),
     # but the real limit seems to be much lower
@@ -1878,6 +1895,7 @@ class OVSSwitch( Switch ):
     def stop( self, deleteIntfs=True ):
         """Terminate OVS switch.
            deleteIntfs: delete interfaces? (True)"""
+        self.started = False
         self.cmd( 'ovs-vsctl del-br', self.deployed_name )
         if self.datapath == 'user':
             self.cmd( 'ip link del', self.deployed_name )
@@ -1905,6 +1923,7 @@ class OVSSwitch( Switch ):
                 if e[0] != errno.EINTR:
                     raise
         for switch in switches:
+            switch.started = False
             switch.terminate()
         return switches
 

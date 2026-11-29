@@ -18,7 +18,6 @@ import os
 import re
 import sys
 
-from distutils.version import StrictVersion
 from functools import partial
 from optparse import OptionParser
 from subprocess import call
@@ -27,7 +26,7 @@ from sys import exit  # pylint: disable=redefined-builtin
 from mininet.log import info, debug, warn, setLogLevel
 from mininet.net import Mininet, VERSION, Containernet
 from mininet.util import (netParse, ipAdd, quietRun,
-                          buildTopo, custom, customClass )
+                          buildTopo, custom, customClass, versionTuple )
 from mininet.term import makeTerm, cleanUpScreens
 from mininet.node import (Controller, RemoteController, NOX, OVSController,
                           CPULimitedHost, Host, Node, Docker,
@@ -360,7 +359,7 @@ class PrefsDialog(tkSimpleDialog.Dialog):
                        'startCLI':startCLI}
         if sw == 'Indigo Virtual Switch':
             self.result['switchType'] = 'ivs'
-            if StrictVersion(MININET_VERSION) < StrictVersion('2.1'):
+            if versionTuple(MININET_VERSION) < (2, 1):
                 self.ovsOk = False
                 showerror(title="Error",
                           message='MiniNet version 2.1+ required. You have '+VERSION+'.')
@@ -374,13 +373,13 @@ class PrefsDialog(tkSimpleDialog.Dialog):
         self.ovsOk = True
         if ovsOf11 == "1":
             ovsVer = self.getOvsVersion()
-            if StrictVersion(ovsVer) < StrictVersion('2.0'):
+            if versionTuple(ovsVer) < (2, 0):
                 self.ovsOk = False
                 showerror(title="Error",
                           message='Open vSwitch version 2.0+ required. You have '+ovsVer+'.')
         if ovsOf12 == "1" or ovsOf13 == "1":
             ovsVer = self.getOvsVersion()
-            if StrictVersion(ovsVer) < StrictVersion('1.10'):
+            if versionTuple(ovsVer) < (1, 10):
                 self.ovsOk = False
                 showerror(title="Error",
                           message='Open vSwitch version 1.10+ required. You have '+ovsVer+'.')
@@ -889,7 +888,7 @@ class SwitchDialog(CustomDialog):
         sw = self.switchType.get()
         if sw == 'Indigo Virtual Switch':
             results['switchType'] = 'ivs'
-            if StrictVersion(MININET_VERSION) < StrictVersion('2.1'):
+            if versionTuple(MININET_VERSION) < (2, 1):
                 self.ovsOk = False
                 showerror(title="Error",
                           message='MiniNet version 2.1+ required. You have '+VERSION+'.')
@@ -1831,7 +1830,7 @@ class MiniEdit( Frame ):
             f.write("from mininet.node import Controller, RemoteController, OVSController\n")
             f.write("from mininet.node import CPULimitedHost, Host, Node\n")
             f.write("from mininet.node import OVSKernelSwitch, UserSwitch\n")
-            if StrictVersion(MININET_VERSION) > StrictVersion('2.0'):
+            if versionTuple(MININET_VERSION) > (2, 0):
                 f.write("from mininet.node import IVSSwitch\n")
             f.write("from mininet.cli import CLI\n")
             f.write("from mininet.log import setLogLevel, info\n")
@@ -2085,7 +2084,7 @@ class MiniEdit( Frame ):
                     # Attach vlan interfaces
                     if 'vlanInterfaces' in opts:
                         for vlanInterface in opts['vlanInterfaces']:
-                            f.write("    "+name+".cmd('vconfig add "+name+"-eth0 "+vlanInterface[1]+"')\n")
+                            f.write("    "+name+".cmd('ip link add link "+name+"-eth0 name "+name+"-eth0."+vlanInterface[1]+" type vlan id "+vlanInterface[1]+"')\n")
                             f.write("    "+name+".cmd('ifconfig "+name+"-eth0."+vlanInterface[1]+" "+vlanInterface[0]+"')\n")
                     # Run User Defined Start Command
                     if 'startCommand' in opts:
@@ -3013,7 +3012,6 @@ class MiniEdit( Frame ):
                 if 'vlanInterfaces' in opts:
                     if len(opts['vlanInterfaces']) > 0:
                         info( 'Checking that OS is VLAN prepared\n' )
-                        self.pathCheck('vconfig', moduleName='vlan package')
                         moduleDeps( add='8021q' )
             elif 'Docker' in tags:
                 # start docker container
@@ -3079,17 +3077,6 @@ class MiniEdit( Frame ):
 
             else:
                 raise Exception( "Cannot create mystery node: " + name )
-
-    @staticmethod
-    def pathCheck( *args, **kwargs ):
-        "Make sure each program in *args can be found in $PATH."
-        moduleName = kwargs.get( 'moduleName', 'it' )
-        for arg in args:
-            if not quietRun( 'which ' + arg ):
-                showerror(title="Error",
-                      message= 'Cannot find required executable %s.\n' % arg +
-                       'Please make sure that %s is installed ' % moduleName +
-                       'and available in your $PATH.' )
 
     def buildLinks( self, net):
         # Make links
@@ -3181,6 +3168,7 @@ class MiniEdit( Frame ):
                 if 'vlanInterfaces' in opts:
                     for vlanInterface in opts['vlanInterfaces']:
                         info( 'adding vlan interface '+vlanInterface[1], '\n' )
+                        newHost.cmdPrint('ip link add link '+name+'-eth0 name '+name+'-eth0.'+vlanInterface[1]+' type vlan id '+vlanInterface[1])
                         newHost.cmdPrint('ifconfig '+name+'-eth0.'+vlanInterface[1]+' '+vlanInterface[0])
                 # Run User Defined Start Command
                 if 'startCommand' in opts:
@@ -3412,7 +3400,7 @@ class MiniEdit( Frame ):
         if name not in self.net.nameToNode:
             return
         term = makeTerm( self.net.nameToNode[ name ], 'Host', term=self.appPrefs['terminalType'] )
-        if StrictVersion(MININET_VERSION) > StrictVersion('2.0'):
+        if versionTuple(MININET_VERSION) > (2, 0):
             self.net.terms += term
         else:
             self.net.terms.append(term)

@@ -34,6 +34,9 @@ fi
 cgroup=/sys/fs/cgroup/cpu/$host
 if [ -d "$cgroup" ]; then
   cg="-g $host"
+elif [ -f /sys/fs/cgroup/$host/cgroup.procs ]; then
+  # mnexec -g only knows cgroup v1, so let cgexec do it
+  cgexec="cgexec -g cpu:/$host"
 fi
 
 # Check whether host should be running in a chroot dir
@@ -46,6 +49,6 @@ fi
 if [ "$container" != "" ]; then
   cmd="docker exec $container bash -c '$cmd'"
 else
-  cmd="exec sudo mnexec $cg -a $pid $cmd"
+  cmd="exec sudo $cgexec mnexec $cg -a $pid $cmd"
 fi
 eval $cmd
