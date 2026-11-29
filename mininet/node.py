@@ -1071,17 +1071,20 @@ class Docker ( Host ):
 
     def terminate( self ):
         """ Stop docker container """
-        if not self._is_container_running():
-            return
         try:
             # Podman waits for the stop timeout of the container before a
             # forced removal kills it, Docker kills at once. stop_timeout
             # gives the main process that time after the stop signal.
             self.dcli.stop(self.dc, timeout=self.stop_timeout)
             self.dcli.remove_container(self.dc, force=True, v=True)
-        except docker.errors.APIError:
-            warn("Warning: API error during container removal.\n")
-
+        except docker.errors.NotFound:
+            pass  # removed before
+        except docker.errors.APIError as e:
+            # Podman refuses while another container shares a namespace of
+            # this one. Its shell can still run, so do not wait for it.
+            error("%s: cannot remove the container %s.%s: %s\n"
+                  % (self.name, self.dnameprefix, self.name, e.explanation or e))
+            return
         self.cleanup()
 
     def sendCmd( self, *args, **kwargs ):

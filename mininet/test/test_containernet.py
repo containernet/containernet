@@ -346,6 +346,26 @@ class testContainernetDynamicTopologies( simpleTestTopology ):
         self.stopNet()
         self.assertLess(took, 5)
 
+    def testRemoveSharedNamespace( self ):
+        """
+        d1 shares the IPC namespace of d0: removeDocker() of d0 returns,
+        with an error line if the engine refuses, and stop() removes both
+        """
+        self.createNet(nswitches=0, nhosts=0, ndockers=0)
+        self.net.addDocker('d0', dimage="containernet_example:debian13",
+                           ipc_mode="shareable")
+        self.net.addDocker('d1', dimage="containernet_example:debian13",
+                           ipc_mode="container:mn.d0")
+        self.startNet()
+        with self.assertLogs('mininet', level='DEBUG') as logs:
+            removed = self.net.removeDocker('d0')
+        if not removed:
+            # Podman refuses to remove a container whose namespace is shared
+            self.assertIn('mn.d0', ''.join(logs.output))
+        self.stopNet()
+        self.assertEqual(self.getDockerCli().containers(
+            all=True, filters={"label": "com.containernet"}), [])
+
     def testSimpleAdd( self ):
         """
         start: d0 -- s0

@@ -239,11 +239,14 @@ class Mininet:
             error("Host: %s not found. Cannot remove it.\n" % name)
             return False
         if h is not None:
+            h.stop( deleteIntfs=True )
+            if h.shell:
+                # The host did not stop. It stays, so stop() tries again.
+                return False
             if h in self.hosts:
                 self.hosts.remove(h)
             if name in self.nameToNode:
                 del self.nameToNode[name]
-            h.stop( deleteIntfs=True )
             debug("Removed: %s\n" % name)
             return True
         return False
