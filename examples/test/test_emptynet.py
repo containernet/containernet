@@ -27,6 +27,8 @@ class testEmptyNet( unittest.TestCase ):
         p.expect( r"Results: \['[\d.]+ .bits/sec', '[\d.]+ .bits/sec'\]" )
         p.expect( self.prompt )
         p.sendline( 'exit' )
+        p.expect( pexpect.EOF )
+        self.assertRegex( p.before, r'\*\*\* Stopping network\r?\n' )
         p.wait()
 
 if __name__ == '__main__':

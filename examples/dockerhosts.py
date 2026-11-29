@@ -73,7 +73,7 @@ def topology():
     info('*** Running CLI\n')
     CLI(net)
 
-    info('*** Stopping network')
+    info('*** Stopping network\n')
     net.stop()
 
 

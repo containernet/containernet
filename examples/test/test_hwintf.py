@@ -29,6 +29,8 @@ class testHwintf( unittest.TestCase ):
         p = pexpect.spawn( 'python -m mininet.examples.hwintf %s' % self.n0.intf(),
                            encoding='utf-8' )
         p.expect( self.prompt )
+        self.assertRegex( p.before, r'\*\*\* Connecting to hw intf: %s\r?\n'
+                          % self.n0.intf() )
         p.sendline( 'pingall' )
         p.expect ( r'(\d+)% dropped' )
         percent = int( p.match.group( 1 ) ) if p.match else -1

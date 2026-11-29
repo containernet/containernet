@@ -29,7 +29,7 @@ net.start()
 d2.start()
 info('*** Running CLI\n')
 CLI(net)
-info('*** Stopping network')
+info('*** Stopping network\n')
 net.stop()
 
 # Check if things are working:

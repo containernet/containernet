@@ -36,7 +36,7 @@ if __name__ == '__main__':
 
     # try to get hw intf from the command line; by default, use eth1
     intfName = sys.argv[ 1 ] if len( sys.argv ) > 1 else 'eth1'
-    info( '*** Connecting to hw intf: %s' % intfName )
+    info( '*** Connecting to hw intf: %s\n' % intfName )
 
     info( '*** Checking', intfName, '\n' )
     checkIntf( intfName )
