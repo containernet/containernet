@@ -12,24 +12,7 @@ For more details on how to use these fault controller see the [FaultControllersR
 For more implementation details see the [Documentation](Faultynet-Documentation.md) file.
 
 ## Installation
-Faultynet requires `libcgroup1` to be installed on your system. This package is (as of time of writing) not present in apt for ubuntu 24.04, but you can still find .deb files on the internet to install.
-
-Faultynet also needs legacy cgroups. You need to add `SYSTEMD_CGROUP_ENABLE_LEGACY_FORCE=1` and `systemd.unified_cgroup_hierarchy=0` to your kernel parameters and reboot. 
-
-If you are using GRUB, you can add this parameters by appending them to `GRUB_CMDLINE_LINUX_DEFAULT` and `GRUB_CMDLINE_LINUX` in `/etc/default/grub` and running `sudo grub-mkconfig -o /boot/grub/grub.cfg`
-```bash
-sudo vim /etc/default/grub
-```
-Add the systemd.unified_cgroup_hierarchy=0 parameter inside the quotes
-```bash
-GRUB_CMDLINE_LINUX_DEFAULT="systemd.unified_cgroup_hierarchy=0"
-GRUB_CMDLINE_LINUX="systemd.unified_cgroup_hierarchy=0"
-```
-Update GRUB to apply the changes:
-```bash
-sudo grub-mkconfig -o /boot/grub/grub.cfg
-```
-Reboot your system to apply. 
+The installation of Containernet also installs the tools that Faultynet needs. Faultynet works with cgroup v2, the default of current Linux distributions.
 
 ## Running a basic example
 
@@ -72,6 +55,10 @@ faults:
 ```
 Create a net with a node and a switch, and reference the yml config file:
 ```python
+from mininet.cli import CLI
+from mininet.net import Mininet
+from mininet.topo import Topo
+
 class SimplestTopo(Topo):
     # pylint: disable=arguments-differ
     def build(self):
@@ -81,8 +68,12 @@ class SimplestTopo(Topo):
 fault_filepath = "path/to/file.yml"
 net = Mininet(topo=SimplestTopo(), waitConnected=True, faultFilepath=fault_filepath)
 net.start()
+CLI(net)
+net.stop()
 ```
+Run the script with `sudo env PATH=$PATH python3 <script>`.
 You now have a net with 50% packet loss for the traffic between host h1 and switch s1.
+The loss lasts 20 seconds, the default `injection_time`. Then the fault controller removes it.
 ## Overview
 ### Features
 Beyond Mininet's and Containernet's features, Faultynet allows you to
@@ -103,11 +94,9 @@ Beyond Mininet's and Containernet's features, Faultynet allows you to
 - The `link_fault:down` and MostUsedFaultController require interfaces to be managed by ifconfig
 - When running docker containers the systemd driver is used
   - Modifying this is straightforward, but be aware
-- The operating system must use cgroup1 instead of cgroup2
-  - A guide on how to set this for an up-to-date Ubuntu is provided below
 - FaultyNet currently has no protections against outside tampering on interfaces
   - Most notably, setting tcpdump to listen on an interface will delete nc filters, which disables the redirection fault
-- The minimum burst size for cpu stressing is 1 second
+- The minimum burst size and degradation step length for cpu stressing is 1 second. Faultynet cuts longer values to whole seconds
 
 ### Planned Features
 - Remove limitations, to allow faults on limited links, multiple faults per interface, and within docker containers

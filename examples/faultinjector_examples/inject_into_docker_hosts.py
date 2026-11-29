@@ -23,12 +23,11 @@ flush = sys.stdout.flush
 async def run_test_traffic(net: Mininet):
     d1 = net.hosts[0]
     log.info("Starting pings...\n")
-    # Ping without loss
-    d1.cmdPrint("apt update && apt -y install iputils-ping") # ~15 seconds
-    d1.cmdPrint("ping -w 3 -i 0.2 172.17.0.3 2>&1")
-    await asyncio.sleep(5)
-    # Ping with loss
-    d1.cmdPrint("ping -w 3 -i 0.2 172.17.0.3 2>&1")
+    # Ping without loss, before the 20 s of pre-injection time end
+    d1.cmdPrint("ping -w 3 -i 0.2 10.0.0.252 2>&1")
+    await asyncio.sleep(19)
+    # Ping with loss, in the 10 s of injection time
+    d1.cmdPrint("ping -w 3 -i 0.2 10.0.0.252 2>&1")
     await asyncio.sleep(5)
 
 
@@ -38,8 +37,8 @@ def fault_example_scenario():
     # This is with fault injection
     net = Containernet(waitConnected=True, faultFilepath=fault_filepath)
     net.addController('c0')
-    d1 = net.addDocker('d10', ip='10.0.0.251', dimage="ubuntu:jammy")
-    d2 = net.addDocker('d20', ip='10.0.0.252', dimage="ubuntu:jammy")
+    d1 = net.addDocker('d10', ip='10.0.0.251', dimage="ubuntu:trusty")
+    d2 = net.addDocker('d20', ip='10.0.0.252', dimage="ubuntu:trusty")
     s1 = net.addSwitch('s1')
     s2 = net.addSwitch('s2')
     net.addLink(d1, s1)

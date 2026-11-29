@@ -2,7 +2,7 @@
 faults:
   - link_fault:
       tag: "loss-fault"
-      pre_injection_time: 5
+      pre_injection_time: 15  # traffic_with_loss_example.py times its iperf runs to these values
       injection_time: 15
       post_injection_time: 15
       type: "link_fault:loss"

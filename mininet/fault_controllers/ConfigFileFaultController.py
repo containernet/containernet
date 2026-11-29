@@ -21,7 +21,19 @@ class ConfigFileFaultController(BaseFaultController):
         for i in self.faults:
             fault_coroutines.append(i.go())
         log.debug("All faults scheduled.\n")
-        await asyncio.gather(*fault_coroutines)
+        faults = asyncio.gather(*fault_coroutines)
+        # net.stop() sends the shutdown message, which ends the listener. Then the faults that still run stop
+        # at once, and no longer keep the script from its end.
+        await asyncio.wait([faults, self.pipe_listener_task], return_when=asyncio.FIRST_COMPLETED)
+        if faults.done():
+            # An error of a fault ends the controller, as before
+            faults.result()
+        else:
+            faults.cancel()
+            await asyncio.wait([faults])
+            # Take the CancelledError of the gather, so that asyncio does not print it as never retrieved
+            if not faults.cancelled():
+                faults.exception()
         # All faults have finished injecting, so send the "done" message
         await self.deactivate_and_send_done_message()
 
@@ -50,9 +62,9 @@ class ConfigFileFaultController(BaseFaultController):
             fault_pattern_args = fault_dict.get('pattern_args', None)
 
             # pre_injection_time, injection_time, post_injection_time
-            pre_injection_time = fault_dict.get('pre_injection_time', None)
-            injection_time = fault_dict.get('injection_time', None)
-            post_injection_time = fault_dict.get('post_injection_time', None)
+            pre_injection_time = fault_dict.get('pre_injection_time', 0)
+            injection_time = fault_dict.get('injection_time', 20)
+            post_injection_time = fault_dict.get('post_injection_time', 0)
 
             # fault type - this also decides which injector we use
             if (fault_type_value := fault_dict.get('type', None)) is None:
