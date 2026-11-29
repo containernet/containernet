@@ -4,6 +4,12 @@
 
 Containernet is a fork of the famous [Mininet](http://mininet.org) network emulator and allows to use [Docker](https://www.docker.com) containers as hosts in emulated network topologies. This enables interesting functionalities to build networking/cloud emulators and testbeds. Containernet is actively used by the research community, focussing on experiments in the field of cloud computing, fog computing, network function virtualization (NFV) and multi-access edge computing (MEC). One example for this is the [NFV multi-PoP infrastructure emulator](https://github.com/sonata-nfv/son-emu) which was created by the SONATA-NFV project and is now part of the [OpenSource MANO (OSM)](https://osm.etsi.org) project.
 
+## About this fork
+
+Upstream [containernet/containernet](https://github.com/containernet/containernet) went quiet. Its last commit is from September 2024. Thanks to its authors for a great tool.
+
+This fork keeps Containernet working on current Ubuntu and Debian releases. It holds compatibility fixes, bug fixes and a few of the open upstream pull requests. Nothing else is new.
+
 ## Features
 
 - Add, remove Docker containers to Mininet topologies
