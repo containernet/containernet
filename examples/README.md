@@ -41,6 +41,13 @@ topology object) and adding nodes to it.
 This example shows how to add an interface (for example a real
 hardware interface) to a network after the network is created.
 
+#### internetinabox.py:
+
+This example starts a fake internet for a lab and shows the new
+features of Containernet. 12 FRR routers connect two libvirt
+networks and a Docker Compose project, with IPv4 and IPv6. It needs
+libvirt. The guide is `doc/internetinabox.md`.
+
 #### intfoptions.py:
 
 This example reconfigures a TCIntf during runtime with different

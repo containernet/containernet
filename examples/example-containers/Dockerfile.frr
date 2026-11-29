@@ -1,0 +1,12 @@
+# The router image of examples/internetinabox.py: FRR, and tayga and
+# unbound for NAT64 and DNS64. The example builds it at its first start.
+FROM debian:13
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    frr \
+    iputils-ping \
+    tayga \
+    unbound \
+    && rm -rf /var/lib/apt/lists/*
+
+CMD /bin/bash

@@ -1,0 +1,34 @@
+# The override file of examples/internetinabox.py for the unchanged
+# compose.yaml. The network has no IPv6 on purpose: for a network with
+# IPv6, Docker turns on IPv6 forwarding for the whole machine. The router
+# servergw of the lab is the gateway at 198.51.100.1, the bridge gets no
+# IPv4 address. Its router advertisements give the services their IPv6
+# addresses, so Docker must leave IPv6 on in the services. The services
+# ask the DNS server of the lab.
+name: internetinabox
+networks:
+  default:
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: cnet-inetbox0
+      com.docker.network.bridge.inhibit_ipv4: "true"
+    ipam:
+      config:
+        - subnet: 198.51.100.0/24
+          ip_range: 198.51.100.0/25
+          gateway: 198.51.100.1
+services:
+  web:
+    dns: [203.0.113.2]
+    networks:
+      default:
+        ipv4_address: 198.51.100.10
+        mac_address: 02:42:c6:33:64:0a
+        driver_opts:
+          com.docker.network.endpoint.sysctls: net.ipv6.conf.IFNAME.disable_ipv6=0
+  worker:
+    dns: [203.0.113.2]
+    networks:
+      default:
+        driver_opts:
+          com.docker.network.endpoint.sysctls: net.ipv6.conf.IFNAME.disable_ipv6=0
