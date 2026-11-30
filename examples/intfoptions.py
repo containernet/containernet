@@ -37,6 +37,10 @@ def intfOptions():
 
     info( '\n*** Configuring one intf with delay of 15ms\n' )
     link1.intf1.config( delay='15ms' )
+    # The flows of the first pingAll() can be missing or expired by now,
+    # and then the single ping below goes through the controller or the
+    # switch daemon. Ping again, so that the measured ping takes no slow path.
+    net.pingAll()
     info( '\n*** Run a ping to confirm delay\n' )
     net.pingPairFull()
 
