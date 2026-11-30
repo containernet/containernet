@@ -30,6 +30,8 @@ Containernet comes with two installation and deployment options.
 
 This option is the most flexible. Your machine should run at least Ubuntu **22.04 LTS** and **Python3**.
 
+It also works on Debian 13.
+
 First install Ansible:
 
 ```bash
@@ -51,12 +53,15 @@ sudo ansible-playbook -i "localhost," -c local containernet/ansible/install.yml
 Finally, install Containernet inside a virtual env. Installing Containernet as root is not possible anymore starting from Ubuntu 24.04 and does not work on Ubuntu 22.04 because of [a setuptools issue](https://github.com/pypa/setuptools/issues/4483)
 
 ```bash
+cd containernet
 python3 -m venv venv
 source venv/bin/activate
 # If you want to install containernet in "edit" mode
-pip install -e . --no-binary :all:
+pip install -e .
 # If you want to install containernet in "normal" mode
 pip install .
+# If you want the man page of mn
+sudo env PATH=$PATH make install-manpages
 ```
 
 After the installation finishes, you should be able to [get started](#get-started).
@@ -101,13 +106,15 @@ Using Containernet is very similar to using Mininet.
 
 Make sure you are in the `containernet` directory. You can start an example topology with some empty Docker containers connected to the network:
 
-```bash
-sudo python3 examples/containernet_example.py
-```
-
 With the recent update to Ubuntu 24.04, Containernet has to be installed and used in a venv. However, Mininet still requires root rights. You can start your topologies with:
 ```bash
-sudo -E env PATH=$PATH python3 examples/containernet_example.py
+sudo env PATH=$PATH python3 examples/containernet_example.py
+```
+
+`env PATH=$PATH` gives the command the `PATH` of your venv. Do not use `sudo -E` for this. The `sudo` of Ubuntu 26.04 and later (sudo-rs) ignores `-E`. `sudo` does not give most other variables of your environment to the command. If the command needs one of them, give it in the same way. For example, for `DOCKER_HOST`:
+
+```bash
+sudo env PATH=$PATH DOCKER_HOST=$DOCKER_HOST python3 examples/containernet_example.py
 ```
 
 After launching the emulated network, you can interact with the involved containers through Mininet's interactive CLI. You can for example:
@@ -120,7 +127,7 @@ You can exit the CLI using `containernet> exit`.
 ### Running a client-server example
 
 Let's simulate a webserver and a client making requests. For that, we need a server and client image.
-First, change into the `containernet/examples/basic_webserver` directory.
+First, change into the `examples/basic_webserver` directory.
 
 Containernet already provides a simple Python server for testing purposes. To build the server image, just run
 
@@ -140,7 +147,7 @@ Now that we have a server and client image, we can create hosts using them. You 
 script `demo.py` first or run it directly:
 
 ```bash
-sudo python3 demo.py
+sudo env PATH=$PATH python3 demo.py
 ```
 
 If everything worked, you should be able to see following output:
@@ -250,7 +257,7 @@ Your contributions are very welcome! Please fork the GitHub repository and creat
 Please make sure to test your code using
 
 ```bash
-sudo make test
+sudo env PATH=$PATH make test
 ```
 
 ### Lead developer

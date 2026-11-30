@@ -28,8 +28,8 @@ codecheck: $(PYSRC)
 	util/versioncheck.py
 	pyflakes $(PYSRC)
 	pylint --rcfile=.pylint $(PYSRC)
-#	Exclude miniedit from pep8 checking for now
-	pep8 --repeat --ignore=$(P8IGN) `ls $(PYSRC) | grep -v miniedit.py`
+#	Exclude miniedit from pycodestyle checking for now
+	pycodestyle --repeat --ignore=$(P8IGN) `ls $(PYSRC) | grep -v miniedit.py`
 
 errcheck: $(PYSRC)
 	-echo "Running check for errors only"
@@ -46,8 +46,12 @@ slowtest: $(MININET)
 	mininet/test/test_walkthrough.py -v
 	mininet/examples/test/runner.py -v
 
-mnexec: mnexec.c $(MN) mininet/net.py
-	$(CC) $(CFLAGS) $(LDFLAGS) -DVERSION=\"`PYTHONPATH=. $(PYMN) --version`\" $< -o $@
+mnexec: mnexec.c mininet/net.py
+# The version comes from mininet/net.py. "mn --version" needs the Python
+# packages of the venv, which the install of the dependencies does not have.
+	v=`sed -n 's/^VERSION = "\(.*\)"$$/\1/p' mininet/net.py`; \
+	test -n "$$v" || { echo "No VERSION line in mininet/net.py" >&2; exit 1; }; \
+	$(CC) $(CFLAGS) $(LDFLAGS) -DVERSION=\"$$v\" $< -o $@
 
 install-mnexec: $(MNEXEC)
 	install -D $(MNEXEC) $(BINDIR)/$(MNEXEC)
@@ -55,21 +59,27 @@ install-mnexec: $(MNEXEC)
 install-manpages: $(MANPAGES)
 	install -D -t $(MANDIR) $(MANPAGES)
 
-install: install-mnexec install-manpages
+install: install-mnexec
 #	This seems to work on all pip versions
 	$(PYTHON) -m pip uninstall -y mininet || true
 	$(PYTHON) -m pip install .
+#	The man page of mn needs the packages that pip installs
+	$(MAKE) install-manpages
 
-develop: $(MNEXEC) $(MANPAGES)
+develop: $(MNEXEC)
 # 	Perhaps we should link these as well
 	install $(MNEXEC) $(BINDIR)
-	install $(MANPAGES) $(MANDIR)
 	$(PYTHON) -m pip uninstall -y mininet || true
-	$(PYTHON) -m pip install -e . --no-binary :all:
+	$(PYTHON) -m pip install -e .
+#	The man page of mn needs the packages that pip installs
+	$(MAKE) man
+	install $(MANPAGES) $(MANDIR)
 
 man: $(MANPAGES)
 
 mn.1: $(MN)
+#	help2man accepts the traceback of a failed mn as help text. Stop first.
+	PYTHONPATH=. $(PYMN) --version > /dev/null
 	PYTHONPATH=. help2man -N -n "create a Mininet network." \
 	--no-discard-stderr "$(PYMN)" -o $@
 

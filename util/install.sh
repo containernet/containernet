@@ -83,6 +83,11 @@ KERNEL_HEADERS=kernel-headers-${KERNEL_NAME}
 # Treat Raspbian as Debian
 [ "$DIST" = 'Raspbian' ] && DIST='Debian'
 
+# Treat other Debian-based distributions as Debian
+if [ "$DIST" != Ubuntu ] && [ "$DIST" != Debian ] && [ -e /etc/debian_version ]; then
+    DIST=Debian
+fi
+
 DISTS='Ubuntu|Debian|Fedora|RedHatEnterpriseServer|SUSE LINUX'
 if ! echo $DIST | egrep "$DISTS" >/dev/null; then
     echo "Install.sh currently only supports $DISTS."
@@ -173,9 +178,9 @@ function mn_deps {
 			ethtool help2man python-pyflakes python3-pylint \
                         python-pep8 ${PYPKG}-pexpect ${PYPKG}-tk
     else  # Debian/Ubuntu
-        $install gcc make socat psmisc xterm ssh iperf telnet \
-                 ethtool help2man pyflakes3 pylint python3-pep8 \
-                 net-tools \
+        $install gcc make socat psmisc xterm x11-xserver-utils ssh iperf \
+                 telnet ethtool help2man pyflakes3 pylint pycodestyle \
+                 net-tools bridge-utils \
                  ${PYPKG}-pexpect ${PYPKG}-tk
         # Install pip
         $install ${PYPKG}-pip || $install ${PYPKG}-pip-whl
@@ -194,7 +199,9 @@ function mn_deps {
 
     echo "Installing Containernet core"
     pushd $MININET_DIR/containernet
-    sudo PYTHON=${PYTHON} make install-mnexec install-manpages
+    # The man page of mn needs the Python packages of the venv, which the
+    # user creates after this script. So install only the one of mnexec.
+    sudo PYTHON=${PYTHON} make install-mnexec install-manpages MANPAGES=mnexec.1
     popd
 }
 
@@ -206,6 +213,14 @@ function mn_doc {
         echo "doxygen-latex not needed"
     fi
     sudo pip install doxypy
+}
+
+# Apply patch $1 to the git clone in the current directory if the clone
+# does not have it yet. git apply changes all files of a patch or none.
+function of_patch {
+    local p=$MININET_DIR/containernet/util/openflow-patches/$1
+    git --git-dir=.git apply -R --check $p 2>/dev/null ||
+        git --git-dir=.git apply $p
 }
 
 # The following will cause a full OF install, covering:
@@ -225,14 +240,23 @@ function of {
     fi
     # was: git clone git://openflowswitch.org/openflow.git
     # Use our own fork on github for now:
-    git clone https://github.com/mininet/openflow
+    # A later run keeps the clone, so that work of the user in it stays,
+    # and applies only the patches that the clone does not have yet.
+    # Without a clone, git clone also fills an empty directory, and it
+    # stops on a directory with other content.
+    if [ ! -e $BUILD_DIR/openflow/.git ]; then
+        git clone https://github.com/mininet/openflow
+    fi
     cd $BUILD_DIR/openflow
 
     # Patch controller to handle more than 16 switches
-    patch -p1 < $MININET_DIR/containernet/util/openflow-patches/controller.patch
+    of_patch controller.patch
 
     # Fix common bug under ubuntu where strlcpy is already defined
-    patch -p1 < $MININET_DIR/containernet/util/openflow-patches/strlcpy.patch
+    of_patch strlcpy.patch
+
+    # Fix code that GCC 14 and later reject (Debian 13, Ubuntu 26.04)
+    of_patch gcc14.patch
 
     # Resume the install:
     ./boot.sh
@@ -428,6 +452,11 @@ function ovs {
     fi
 
     $install openvswitch-switch
+    # Some Debian-based distributions do not start new services by default.
+    # A container build has no systemd.
+    if [ -d /run/systemd/system ]; then
+        sudo systemctl enable --now openvswitch-switch
+    fi
     OVSC=""
     if $install openvswitch-controller; then
         OVSC="openvswitch-controller"
@@ -449,12 +478,6 @@ function ovs {
         if [ -e /etc/init.d/$OVSC ]; then
             sudo update-rc.d $OVSC disable
         fi
-    fi
-    # This service seems to hang on 20.04
-    if systemctl list-units | \
-            grep status netplan-ovs-cleanup.service>&/dev/null; then
-        echo 'TimeoutSec=10' | sudo EDITOR='tee -a' \
-        sudo systemctl edit --full netplan-ovs-cleanup.service
     fi
 }
 
