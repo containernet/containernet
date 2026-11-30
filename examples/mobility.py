@@ -9,7 +9,7 @@ We move a host from s1 to s2, s2 to s3, and then back to s1.
 Gotchas:
 
 The default controller doesn't support mobility, so we need to
-manually flush the switch flow tables!
+manually flush the flows to the moved host!
 
 Good luck!
 
@@ -120,9 +120,11 @@ def mobilityTest():
         info( '* Moving', h1, 'from', old, 'to', new, 'port', port, '\n' )
         hintf, sintf = moveHost( h1, old, new, newPort=port )
         info( '*', hintf, 'is now connected to', sintf, '\n' )
-        info( '* Clearing out old flows\n' )
+        info( '* Clearing out the old flows to', h1, '\n' )
+        # Only these: del-flows without a match also removes the
+        # table-miss flow of the controller, and the switches drop all
         for sw in net.switches:
-            sw.dpctl( 'del-flows' )
+            sw.dpctl( 'del-flows', 'dl_dst=' + h1.MAC() )
         info( '* New network:\n' )
         printConnections( net.switches )
         info( '* Testing connectivity:\n' )
