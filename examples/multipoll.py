@@ -75,6 +75,7 @@ def monitorTest( N=3, seconds=3 ):
             info( '%s: %s\n' % ( h.name, line ) )
     for h in hosts:
         h.cmd('kill %ping')
+        h.cmd( 'rm -f', outfiles[ h ], errfiles[ h ] )
     net.stop()
 
 

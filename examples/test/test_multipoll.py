@@ -4,6 +4,7 @@
 Test for multipoll.py
 """
 
+import os
 import unittest
 import pexpect
 
@@ -35,6 +36,11 @@ class testMultiPoll( unittest.TestCase ):
         for count in pings.values():
             self.assertTrue( count >= seconds,
                              '%d pings < %d seconds' % ( count, seconds ) )
+        # The example removes its output files
+        left = [ '/tmp/%s.%s' % ( name, ext ) for name in pings
+                 for ext in ( 'out', 'err' )
+                 if os.path.exists( '/tmp/%s.%s' % ( name, ext ) ) ]
+        self.assertEqual( left, [] )
 
 if __name__ == '__main__':
     unittest.main()
