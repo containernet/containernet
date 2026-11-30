@@ -48,7 +48,10 @@ class testMultiLink( unittest.TestCase ):
         failMsg = ( 'The systems interfaces and mininet interfaces\n'
                     'are not the same' )
 
-        self.assertEqual( sysIntfList, intfList, msg=failMsg )
+        # ip lists the interfaces in the order of the kernel, which need
+        # not be the order of their names
+        self.assertEqual( sorted( sysIntfList ), sorted( intfList ),
+                          msg=failMsg )
         p.sendline( 'exit' )
         p.wait()
 
