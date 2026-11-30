@@ -1,11 +1,7 @@
-# Containernet
-
 > [!NOTE]
-> **About this fork**
->
-> Upstream [containernet/containernet](https://github.com/containernet/containernet) went quiet. Its last commit is from September 2024. Thanks to its authors for a great tool.
->
-> This fork keeps Containernet working on current Ubuntu and Debian releases. It holds compatibility fixes, bug fixes and a few of the open upstream pull requests. Nothing else is new.
+> This is an unofficial fork of Containernet: I made a lot of updates and changes. Expect bugs, breaking changes, and rough edges. Not recommended for production use unless you are willing to put in the elbow grease if something goes wrong. Please report issues [here](https://github.com/MeatBunny/containernet/issues), not to the upstream project. See [README-beta.md](README-beta.md)
+
+# Containernet
 
 <img align="left" width="200" height="200" style="margin: 30px 30px 0 0;" src="/assets/logo.png" />
 
@@ -58,15 +54,12 @@ sudo ansible-playbook -i "localhost," -c local containernet/ansible/install.yml
 Finally, install Containernet inside a virtual env. Installing Containernet as root is not possible anymore starting from Ubuntu 24.04 and does not work on Ubuntu 22.04 because of [a setuptools issue](https://github.com/pypa/setuptools/issues/4483)
 
 ```bash
-cd containernet
 python3 -m venv venv
 source venv/bin/activate
 # If you want to install containernet in "edit" mode
-pip install -e .
+pip install -e . --no-binary :all:
 # If you want to install containernet in "normal" mode
 pip install .
-# If you want the man page of mn
-sudo env PATH=$PATH make install-manpages
 ```
 
 After the installation finishes, you should be able to [get started](#get-started).
@@ -80,25 +73,25 @@ Containernet can be executed within a privileged Docker container (nested contai
 You can build the container locally:
 
 ```bash
-sudo docker build -t containernet/containernet .
+docker build -t containernet/containernet .
 ```
 
 or alternatively pull the latest pre-build container:
 
 ```bash
-sudo docker pull containernet/containernet
+docker pull containernet/containernet
 ```
 
 You can then directly start the default containernet example:
 
 ```bash
-sudo docker run --name containernet -it --rm --privileged --pid='host' --net='host' -v /var/run/docker.sock:/var/run/docker.sock containernet/containernet
+docker run --name containernet -it --rm --privileged --pid='host' --net='host' -v /var/run/docker.sock:/var/run/docker.sock containernet/containernet
 ```
 
 or run an interactive container and drop to the shell:
 
 ```bash
-sudo docker run --name containernet -it --rm --privileged --pid='host' --net='host' -v /var/run/docker.sock:/var/run/docker.sock containernet/containernet /bin/bash
+docker run --name containernet -it --rm --privileged --pid='host' --net='host' -v /var/run/docker.sock:/var/run/docker.sock containernet/containernet /bin/bash
 ```
 
 If the container takes a very long time to create controllers, then you can try adding `--ulimit nofile=524288:524288` to the docker command. The issue is that mnexec.c tries to close all possibly open file descriptors, which may be set to a very high value. The nofile in the container does not even have to match the nofile value of the host shell.
@@ -111,15 +104,13 @@ Using Containernet is very similar to using Mininet.
 
 Make sure you are in the `containernet` directory. You can start an example topology with some empty Docker containers connected to the network:
 
-With the recent update to Ubuntu 24.04, Containernet has to be installed and used in a venv. However, Mininet still requires root rights. You can start your topologies with:
 ```bash
-sudo env PATH=$PATH python3 examples/containernet_example.py
+sudo python3 examples/containernet_example.py
 ```
 
-`env PATH=$PATH` gives the command the `PATH` of your venv. Do not use `sudo -E` for this. The `sudo` of Ubuntu 26.04 and later (sudo-rs) ignores `-E`. `sudo` does not give most other variables of your environment to the command. If the command needs one of them, give it in the same way. For example, for `DOCKER_HOST`:
-
+With the recent update to Ubuntu 24.04, Containernet has to be installed and used in a venv. However, Mininet still requires root rights. You can start your topologies with:
 ```bash
-sudo env PATH=$PATH DOCKER_HOST=$DOCKER_HOST python3 examples/containernet_example.py
+sudo -E env PATH=$PATH python3 examples/containernet_example.py
 ```
 
 After launching the emulated network, you can interact with the involved containers through Mininet's interactive CLI. You can for example:
@@ -132,27 +123,27 @@ You can exit the CLI using `containernet> exit`.
 ### Running a client-server example
 
 Let's simulate a webserver and a client making requests. For that, we need a server and client image.
-First, change into the `examples/basic_webserver` directory.
+First, change into the `containernet/examples/basic_webserver` directory.
 
 Containernet already provides a simple Python server for testing purposes. To build the server image, just run
 
 ```bash
-sudo docker build -f Dockerfile.server -t test_server:latest .
+docker build -f Dockerfile.server -t test_server:latest .
 ```
 
-The `docker` commands use `sudo`, because the installation does not add your user to the `docker` group. If you added your user to the `docker` group as described [here](https://docs.docker.com/engine/install/linux-postinstall/), you can omit `sudo`.
+If you have not added your user to the `docker` group as described [here](https://docs.docker.com/engine/install/linux-postinstall/), you will need to prepend `sudo`. 
 
 We further need a basic client to make a CURL request. Containernet provides that as well. Please run
 
 ```bash
-sudo docker build -f Dockerfile.client -t test_client:latest .
+docker build -f Dockerfile.client -t test_client:latest .
 ```
 
 Now that we have a server and client image, we can create hosts using them. You can either checkout the topology
 script `demo.py` first or run it directly:
 
 ```bash
-sudo env PATH=$PATH python3 demo.py
+sudo python3 demo.py
 ```
 
 If everything worked, you should be able to see following output:
@@ -262,7 +253,7 @@ Your contributions are very welcome! Please fork the GitHub repository and creat
 Please make sure to test your code using
 
 ```bash
-sudo env PATH=$PATH make test
+sudo make test
 ```
 
 ### Lead developer

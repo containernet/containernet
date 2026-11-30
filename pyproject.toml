@@ -21,7 +21,7 @@ classifiers = [
     "Intended Audience :: Developers",
     "Topic :: System :: Emulators",
 ]
-readme = "README.md"
+readme = "README-beta.md"
 
 [project.optional-dependencies]
 test = ["pytest", "pexpect"]
