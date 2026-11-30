@@ -6,14 +6,14 @@ Test for vlanhost.py
 
 import unittest
 import pexpect
-import sys
+import pytest
 from mininet.util import quietRun
 
 class testVLANHost( unittest.TestCase ):
 
     prompt = 'containernet>'
 
-    @unittest.skipIf( '-quick' in sys.argv, 'long test' )
+    @pytest.mark.slow
     def testVLANTopo( self ):
         "Test connectivity (or lack thereof) between hosts in VLANTopo"
         p = pexpect.spawn( 'python -m mininet.examples.vlanhost',

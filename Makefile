@@ -32,12 +32,11 @@ errcheck: $(PYSRC)
 
 test: $(MININET) $(TEST)
 	-echo "Running tests"
-	pytest mininet/test/
-	$(PYTHON) examples/test/runner.py -quick
+	pytest -m 'not slow' mininet/test/ examples/test/
 
 slowtest: $(MININET)
 	-echo "Running slower tests (examples)"
-	$(PYTHON) examples/test/runner.py -v
+	pytest -v examples/test/
 
 mnexec: mnexec.c mininet/net.py
 # The version comes from mininet/net.py. "mn --version" needs the Python

@@ -6,14 +6,14 @@ Test for simpleperf.py
 
 import unittest
 import pexpect
-import sys
+import pytest
 from mininet.log import setLogLevel
 
 from mininet.examples.simpleperf import SingleSwitchTopo
 
 class testSimplePerf( unittest.TestCase ):
 
-    @unittest.skipIf( '-quick' in sys.argv, 'long test' )
+    @pytest.mark.slow
     def testE2E( self ):
         "Run the example and verify iperf results"
         # 10 Mb/s, plus or minus 20% tolerance

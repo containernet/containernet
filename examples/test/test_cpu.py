@@ -16,13 +16,13 @@ cfs	10%	1.29e+09
 
 import unittest
 import pexpect
-import sys
+import pytest
 
 class testCPU( unittest.TestCase ):
 
     prompt = 'containernet>'
 
-    @unittest.skipIf( '-quick' in sys.argv, 'long test' )
+    @pytest.mark.slow
     def testCPU( self ):
         "Verify that CPU utilization is monotonically decreasing for each scheduler"
         p = pexpect.spawn( 'python -m mininet.examples.cpu', timeout=300,

@@ -6,11 +6,11 @@ Test for linearbandwidth.py
 
 import unittest
 import pexpect
-import sys
+import pytest
 
 class testLinearBandwidth( unittest.TestCase ):
 
-    @unittest.skipIf( '-quick' in sys.argv, 'long test' )
+    @pytest.mark.slow
     def testLinearBandwidth( self ):
         "Verify that bandwidth is monotonically decreasing as # of hops increases"
         p = pexpect.spawn( 'python -m mininet.examples.linearbandwidth',
