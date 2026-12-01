@@ -374,6 +374,7 @@ A switch without `dpid` gets its datapath id from the first number in its name, 
 ## Guides
 
 - [examples/README.md](examples/README.md): the examples of Mininet and the Containernet examples `internetinabox.py` and `vmnet.py`.
+- [checks/README.md](checks/README.md): how the checks run and how to add one.
 - The [Mininet website](http://mininet.org/) has the documentation of Mininet. `pydoc mininet.net` shows the API.
 
 ## Breaking changes
@@ -462,6 +463,8 @@ sudo env PATH="$PATH" make test
 ```bash
 sudo env PATH="$PATH" make slowtest
 ```
+
+[checks/README.md](checks/README.md) describes the checks.
 
 ## Contributing
 

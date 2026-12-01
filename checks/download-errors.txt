@@ -1,0 +1,11 @@
+HTTPS? Error (403|429|5[0-9][0-9])
+[^0-9](429|500|502|503|504) +(Too Many Requests|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out)
+toomanyrequests|pull rate limit
+Could not resolve host
+Temporary failure (in name resolution|resolving)
+Failed (to )?connect to
+Connection (refused|reset|timed out)|No route to host
+Timeout on https?://
+[Oo]peration (timed out|too slow)
+TLS handshake timeout
+i/o timeout
