@@ -3,8 +3,8 @@ pytest setup of the example tests: they run as root, mn -c runs before the
 first test and after each test that failed or had a fixture error, and the
 mark slow names the tests that take more than about 30 seconds
 
-sudo env PATH=$PATH pytest -v examples/test        # all example tests
-sudo env PATH=$PATH pytest -m 'not slow' examples/test
+sudo env PATH="$PATH" pytest -v examples/test        # all example tests
+sudo env PATH="$PATH" pytest -m 'not slow' examples/test
 """
 
 import os

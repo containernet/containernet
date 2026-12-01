@@ -3,7 +3,7 @@
 import os
 
 # Mininet runs programs from the sbin directories, such as iptables, tc and
-# sysctl. "sudo env PATH=$PATH" keeps the PATH of the user, and on Debian
+# sysctl. "sudo env PATH="$PATH"" keeps the PATH of the user, and on Debian
 # that PATH has no sbin directory. Add the missing ones.
 # Without PATH, use the default of the shells, which has /usr/local/bin.
 _path = os.environ.get(
