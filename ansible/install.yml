@@ -112,7 +112,7 @@
           changed_when: false
           check_mode: false
 
-        # deb822_repository needs ansible-core 2.15, Ubuntu 22.04 has 2.10
+        # A plain file: it does not need the module deb822_repository (ansible-core 2.15)
         - name: Add the Docker apt repository
           ansible.builtin.copy:
             dest: /etc/apt/sources.list.d/docker.sources
