@@ -371,6 +371,10 @@ A switch without `dpid` gets its datapath id from the first number in its name, 
 - `Controller` runs `ovs-testcontroller` of Open vSwitch.
 - One install path: the playbook `ansible/install.yml`, then `pip install` in a venv.
 
+### Tests in throwaway machines
+
+`make testall` runs the whole suite in one machine: the unit tests, the example tests and the checks. A check is a shell script that tests one user action, for example a documented command. [Tests](#tests) has the commands.
+
 ## Guides
 
 - [examples/README.md](examples/README.md): the examples of Mininet and the Containernet examples `internetinabox.py` and `vmnet.py`.
@@ -464,11 +468,27 @@ sudo env PATH="$PATH" make test
 sudo env PATH="$PATH" make slowtest
 ```
 
+`make testall` runs the whole suite: the unit tests and the example tests as root, then the checks as the user. Run it as a normal user with `sudo` rights, in the venv:
+
+```bash
+make testall
+```
+
+`make testall` runs only in a VM, on a GitHub-hosted runner of GitHub Actions, or with `THROWAWAY=yes`. On any other machine, it refuses to run. On a throwaway machine that is not a VM, run `make testall THROWAWAY=yes`.
+
+`SUITE` selects the parts, and `PYTEST_ARGS` gives arguments to `pytest`. This command runs one check:
+
+```bash
+make testall SUITE=checks PYTEST_ARGS='-k 16-nat-rules'
+```
+
 [checks/README.md](checks/README.md) describes the checks.
 
 ## Contributing
 
 Your contributions are very welcome. Report a problem on the [issue page](https://github.com/MeatBunny/containernet/issues) of this fork, not to the upstream project. Send a change as a pull request to [this fork](https://github.com/MeatBunny/containernet).
+
+Test your change with the whole suite in a throwaway VM with `make testall`, see [Tests](#tests).
 
 ## Credits and license
 

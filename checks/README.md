@@ -1,6 +1,6 @@
 # Checks
 
-A check is a shell script that tests one code path through a user action. pytest runs each check as one test. `make test` does not run the checks.
+A check is a shell script that tests one code path through a user action. pytest runs each check as one test. `make test` does not run the checks. `make testall` runs the unit tests, the example tests and the checks.
 
 ## Run the checks
 
