@@ -1,5 +1,5 @@
 FROM ubuntu:24.04
-LABEL maintainer="manuel@peuster.de"
+LABEL maintainer="MeatBunny"
 ENV TZ=Europe/PARIS \
     DEBIAN_FRONTEND=noninteractive
 

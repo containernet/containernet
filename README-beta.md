@@ -14,6 +14,8 @@ This branch is the 4.x beta line. Beta means three things:
 - Each beta passes the complete test suite on the supported systems.
 - The project promises no final release and no date.
 
+The current beta is `4.0.0b1`. `mn --version` prints it.
+
 ## Supported systems
 
 - Ubuntu 24.04 and 26.04
@@ -433,6 +435,7 @@ Two old names of Mininet still work. `mn --switch ovsk` means `--switch ovs`. `i
 
 ### Changed behavior
 
+- `mn --version` prints the version of Containernet, `4.0.0b1`. Version 3 printed the Mininet version `2.3.1b1`.
 - `mn -c` removes only the Open vSwitch bridges with the key `external-ids:containernet`. Version 3 removed each Open vSwitch bridge. [Clean up a stopped lab](#clean-up-a-stopped-lab) lists what `mn -c` removes and what it keeps.
 - `mn -c` keeps the `.log` and `.out` files in `/tmp` and the `ping` and `controller` processes of other programs. Version 3 deleted these files and killed these processes.
 - `Controller` and the default controller of `mn` run `ovs-testcontroller` of Open vSwitch. Version 3 ran `controller` of the OpenFlow reference code.

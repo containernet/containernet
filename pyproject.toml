@@ -8,7 +8,10 @@ name = "mininet"
 authors = [
     { name = "Manuel Peuster", email = "manuel.peuster@upb.de" },
 ]
-description = "Mininet fork that adds Container support."
+maintainers = [
+    { name = "MeatBunny" },
+]
+description = "Containernet: Mininet with Docker containers as hosts."
 dependencies = [
     "docker",
 ]
@@ -17,11 +20,14 @@ keywords = ["networking", "emulator", "protocol", "Internet", "OpenFlow", "SDN"]
 classifiers = [
     "License :: OSI Approved :: BSD License",
     "Programming Language :: Python",
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Topic :: System :: Emulators",
 ]
 readme = "README-beta.md"
+
+[project.urls]
+Homepage = "https://github.com/MeatBunny/containernet"
 
 [project.optional-dependencies]
 test = ["pytest", "pexpect"]
