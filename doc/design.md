@@ -72,3 +72,16 @@ The lab never changes an IPv6 setting of the host.
 For the same reason, the Compose network has no IPv6 in Docker, and a lab router gives the services their IPv6.
 The lab also works when the home or work network of the user has no working IPv6.
 [internetinabox.md](internetinabox.md) describes the lab.
+
+## Tests in throwaway machines
+
+**Decision.** The tests run in throwaway VMs, never on a developer machine.
+One command, `make testall`, runs the whole suite in one machine. It refuses to run outside of a VM.
+Each test machine is a fresh system without Containernet. It installs Containernet with the playbook, as [README-beta.md](../README-beta.md) says.
+Before each push, the suite passes on Ubuntu 24.04, Ubuntu 26.04, Debian 13 and Kali Linux.
+
+**Why.** The tests need root rights and change the system. They create bridges, links and firewall rules, install helper packages and pull images.
+The playbook is the only install path, so the tests must cover the install too.
+Server and desktop installs use different network stacks, and NetworkManager can take over the ports of a lab.
+So the playbook gives NetworkManager the name patterns of the lab devices to leave alone.
+A check tests these patterns in a lab on each system where NetworkManager runs.
