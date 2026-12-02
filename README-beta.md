@@ -381,6 +381,7 @@ A switch without `dpid` gets its datapath id from the first number in its name, 
 - [doc/compose-networks.md](doc/compose-networks.md): connect the network of a Docker Compose project to a lab.
 - [doc/internetinabox.md](doc/internetinabox.md): the fake internet example with FRR routers, IPv4 and IPv6.
 - [doc/podman.md](doc/podman.md): use Podman in place of Docker.
+- [doc/design.md](doc/design.md): the main design decisions and their reasons.
 - [examples/README.md](examples/README.md): the examples of Mininet and the Containernet examples `internetinabox.py` and `vmnet.py`.
 - [checks/README.md](checks/README.md): how the checks run and how to add one.
 - The [Mininet website](http://mininet.org/) has the documentation of Mininet. `pydoc mininet.net` shows the API.
