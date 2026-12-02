@@ -2,9 +2,22 @@
 
 <img align="left" width="200" height="200" style="margin: 30px 30px 0 0" src="/assets/logo.png" />
 
-Containernet is a fork of the [Mininet](http://mininet.org) network emulator. It uses [Docker](https://www.docker.com) containers as hosts in emulated network topologies. With it, you can build networking and cloud emulators and testbeds.
+Containernet is a fork of the [Mininet](http://mininet.org) network emulator. Mininet builds a virtual network of hosts, switches and links on one Linux machine. Containernet uses [Docker](https://www.docker.com) containers as the hosts of this network. With it, you can build emulators and testbeds for networks and cloud systems.
 
-This file describes the 4.x beta line of an unofficial fork of Containernet. Version 4 keeps the core Python API of Mininet and Containernet 3: `Containernet`, `addDocker()`, `addSwitch()`, `addLink()` and the CLI. It adds labs with host devices, VMs and Docker Compose networks. It removes parts that do not work on current systems. [Breaking changes](#breaking-changes) lists what changed or went away.
+This file describes the 4.x beta line of an unofficial fork of Containernet. Version 4 keeps the core Python API of Mininet and Containernet 3: `Containernet`, `addDocker()`, `addSwitch()`, `addLink()` and the command line interface (CLI). Version 4 adds new features: a lab can include network devices of the machine, VMs and Docker Compose networks. Version 4 also removes parts that do not work on current systems. [Breaking changes](#breaking-changes) lists what changed or went away.
+
+## Terms in this file
+
+- **Lab**: the virtual network that Containernet starts, with its hosts, switches and links. A Mininet text calls it a "network" or a "topology".
+- **Node**: one element of a lab, for example a host, a switch, a router or a controller.
+- **Docker host**: a node of the lab that is a Docker container. Each `addDocker()` call adds one.
+- **The machine**: the computer or VM on which Containernet runs. Its operating system is the "host system".
+- **Switch**: a virtual network switch of the lab. By default, it is an Open vSwitch bridge (`OVSSwitch`).
+- **Controller**: a program that tells the switches how to forward packets (OpenFlow).
+- **Clone**: your local copy of this git repository.
+- **Playbook**: the Ansible file `ansible/install.yml`. It installs everything that Containernet needs.
+- **venv**: a Python virtual environment, a directory with its own Python packages.
+- **Engine**: the container program, Docker or Podman.
 
 ## State of this branch
 
@@ -12,9 +25,9 @@ This branch is the 4.x beta line. Beta means three things:
 
 - The API and the behavior can change from one beta to the next.
 - Each beta passes the complete test suite on the supported systems.
-- The project promises no final release and no date.
+- The project promises no final release and no release date.
 
-The current beta is `4.0.0b1`. `mn --version` prints it.
+The current beta is `4.0.0b1`. The command `mn --version` prints it.
 
 ## Supported systems
 
@@ -22,21 +35,24 @@ The current beta is `4.0.0b1`. `mn --version` prints it.
 - Debian 13
 - Kali Linux (rolling release)
 
-The test suite passes on these systems before each push. Other Debian-based distributions can work, and they are not tested. Ubuntu 22.04 is not supported.
+The complete test suite passes on each of these systems before a change goes into this branch. Other Debian-based distributions can work, but nobody tests them. Ubuntu 22.04 is not supported.
 
 ## Requirements
 
 - A machine with one of the supported systems. A VM is fine.
 - A user with `sudo` rights. Containernet needs root rights to create the network.
-- Access to the internet for the packages and the container images.
+- Internet access, to download the packages and the container images.
 - Python 3. The tests pass with Python 3.12 on Ubuntu 24.04, 3.13 on Debian 13 and 3.14 on Ubuntu 26.04 and Kali.
-- cgroup v2 for a `CPULimitedHost`. Each supported system boots with cgroup v2 by default.
+- cgroup v2, if you use hosts with CPU limits (`CPULimitedHost`). cgroup v2 is the Linux kernel interface for resource limits. Each supported system uses it by default.
 
-The playbook installs everything else: Docker, Open vSwitch, the network tools, `mnexec` and the example image.
+The playbook installs everything else: Docker, Open vSwitch, the network tools, `mnexec` and the example image. `mnexec` is a small helper program of Mininet that runs commands in the network namespace of a node.
 
 ## Installation
 
-Containernet runs on bare metal, in a VM, or in a nested Docker container. All three use the same Ansible playbook.
+There are two ways to install Containernet. Both use the same Ansible playbook:
+
+- [Option 1: Direct installation](#option-1-direct-installation) on a physical machine or in a VM.
+- [Option 2: Nested Docker deployment](#option-2-nested-docker-deployment) in a Docker container.
 
 ### Option 1: Direct installation
 
@@ -60,11 +76,11 @@ Run the Ansible playbook to install the dependencies:
 sudo ansible-playbook -i "localhost," -c local containernet/ansible/install.yml
 ```
 
-The playbook installs the packages, Docker and Open vSwitch. It builds and installs `mnexec` and builds the example image `containernet_example:debian13`. If NetworkManager is installed, the playbook also tells it to leave the devices of a lab alone ([doc/vm-integration.md](doc/vm-integration.md)).
+The playbook installs the system packages, Docker and Open vSwitch. It builds and installs `mnexec` and builds the example image `containernet_example:debian13`. If NetworkManager is installed, the playbook also configures it to leave the network devices of a lab alone, so that NetworkManager does not change or remove them ([doc/vm-integration.md](doc/vm-integration.md)).
 
-The clone can have any name and any place. Give the path of its `ansible/install.yml` to the playbook. You can run the playbook again, for example after a `git pull`. To install Podman in place of Docker, follow [doc/podman.md](doc/podman.md).
+The clone can have any name and can be in any directory. Give the playbook the path to the `ansible/install.yml` file of your clone. You can run the playbook again at any time, for example after a `git pull`. To install Podman instead of Docker, follow [doc/podman.md](doc/podman.md).
 
-Finally, install Containernet in a virtual environment (venv). On the supported systems, pip does not install into the Python of the system, also not for root (PEP 668, the error `externally-managed-environment`). Create the venv in the clone and activate it:
+Finally, install Containernet in a Python virtual environment (venv). The supported systems do not let `pip` install packages into the Python of the system, not even as root. If you try, `pip` stops with the error `externally-managed-environment` (see PEP 668). Create the venv in the clone and activate it:
 
 ```bash
 cd containernet
@@ -72,7 +88,11 @@ python3 -m venv venv
 source venv/bin/activate
 ```
 
-Then run one of these four `pip install` lines. In edit mode, a change of the clone shows at once. The extra `test` adds the packages that the tests need.
+Then run one of the four `pip install` commands below:
+
+- Edit mode (`-e`): Python uses the files of the clone directly. A change to the code takes effect at once, without a new install. Use it if you want to change Containernet.
+- Normal mode: `pip` copies the code into the venv. A change to the clone takes effect only after a new `pip install`.
+- The extra `test` also installs the packages that the tests need (`pytest` and `pexpect`). Use it if you want to run the tests.
 
 ```bash
 # Edit mode
@@ -85,29 +105,29 @@ pip install ".[test]"
 pip install -e ".[test]"
 ```
 
-To install the man pages of `mn` and `mnexec`, run this command in the venv:
+To install the man pages of `mn` and `mnexec`, run this command in the clone. `make` makes the man page of `mn` with the Python of the venv, so the command gives that Python with `PYTHON`:
 
 ```bash
-sudo env PATH="$PATH" make install-manpages
+sudo make install-manpages PYTHON=venv/bin/python3
 ```
 
-Activate the venv again in each new shell with `source venv/bin/activate`. After the install, go to [Get started](#get-started).
+Each new shell needs the venv again. Activate it with `source venv/bin/activate` in the clone. After the install, go to [Get started](#get-started).
 
 ### Option 2: Nested Docker deployment
 
-Containernet can run in a privileged Docker container (nested container deployment). This branch does not publish an image, so build the image from your clone.
+Containernet can run inside a privileged Docker container. This setup is a nested Docker deployment: Containernet in a container starts the containers of the lab. This branch does not publish a ready-made image, so you build the image from your clone.
 
-**Attention:** The nested container deployment does not support resource limits of containers, for example CPU share limits. If you need these limits, use a direct installation.
+**Attention:** The nested Docker deployment does not support resource limits for containers, for example CPU share limits. If you need these limits, use a direct installation.
 
-The host needs Docker. Build the image in the directory of the clone:
+The machine needs Docker. Run this command in the directory of the clone to build the image:
 
 ```bash
 sudo docker build -t containernet/containernet .
 ```
 
-The image build runs the same playbook. It installs Containernet with the extra `test` in the venv `/opt/venv` of the image.
+The image build runs the same playbook. It installs Containernet with the extra `test` into the venv `/opt/venv` of the image.
 
-The examples use the example image `containernet_example:debian13`. The container uses the Docker of the host, so build this image on the host:
+The examples use the example image `containernet_example:debian13`. The Containernet container uses the Docker of the machine to start the lab containers, so this image must exist on the machine. Build it there:
 
 ```bash
 sudo docker build -t containernet_example:debian13 -f examples/example-containers/Dockerfile.debian13 examples/example-containers
@@ -119,37 +139,43 @@ Start the default example of Containernet:
 sudo docker run --name containernet -it --rm --privileged --pid='host' --net='host' -v /var/run/docker.sock:/var/run/docker.sock containernet/containernet
 ```
 
-Or start a container with a shell:
+Or start the container with a shell:
 
 ```bash
 sudo docker run --name containernet -it --rm --privileged --pid='host' --net='host' -v /var/run/docker.sock:/var/run/docker.sock containernet/containernet /bin/bash
 ```
 
-If the container takes a very long time to create controllers, add `--ulimit nofile=524288:524288` to the `docker` command. The cause is in `mnexec.c`. It closes each file descriptor that can be open, and the limit of open files can be very high. The `nofile` value in the container does not have to match the value of the host shell.
+If the container takes a very long time to create controllers, add `--ulimit nofile=524288:524288` to the `docker run` command. This option lowers the limit of open files in the container. The cause of the delay is in `mnexec.c`: it closes each file descriptor that can be open, and in a container the limit of open files can be very high. The `nofile` value in the container does not have to match the value of your shell on the machine.
 
 ## Get started
 
-Containernet works like Mininet. A topology is a Python script, and the `mn` command starts the standard topologies of Mininet. This section assumes a direct installation.
+Containernet works like Mininet. You describe a lab in a Python script, called a topology script. The `mn` command starts the standard topologies of Mininet without a script. This section assumes a direct installation.
 
 ### Run a basic example
 
-Go to the `containernet` directory and activate the venv. Containernet is installed in a venv, but it needs root rights. Start the example topology with this command:
+Containernet needs root rights, so you start it with `sudo`. But `sudo` does not keep your `PATH`. So a command that runs as root does not find the programs of your venv, even when the venv is active. Give the path of the program in the venv instead: `venv/bin/python3` for a topology script and `venv/bin/mn` for the `mn` command. The Python of the venv finds Containernet by itself.
+
+Go to the `containernet` directory of your clone. Then start the example topology:
 
 ```bash
-sudo env PATH="$PATH" python3 examples/containernet_example.py
+sudo venv/bin/python3 examples/containernet_example.py
 ```
 
 The example starts two Docker containers `d1` and `d2` on two switches, pings between them and opens the CLI.
 
-`env PATH="$PATH"` gives the command the `PATH` of your venv. Do not use `sudo -E` for this. The `sudo` of Ubuntu 26.04 and later (sudo-rs) ignores `-E`. `sudo` does not give most other variables of your environment to the command. If the command needs one of them, give it in the same way. For example, for `DOCKER_HOST`:
+The commands in this README use the path `venv/bin/...` from the `containernet` directory. In another directory, give the path to the venv from there, or the full path, for example `~/containernet/venv/bin/python3`.
+
+`sudo` also drops most other variables of your environment. If the command needs one of them, give it with `env`. For example, for `DOCKER_HOST`:
 
 ```bash
-sudo env PATH="$PATH" DOCKER_HOST="$DOCKER_HOST" python3 examples/containernet_example.py
+sudo env DOCKER_HOST="$DOCKER_HOST" venv/bin/python3 examples/containernet_example.py
 ```
+
+Do not use `sudo -E` to keep your variables. The `sudo` of Ubuntu 26.04 and later (sudo-rs) ignores `-E`.
 
 ### The CLI and the mn command
 
-After the start of the network, the Mininet CLI shows the prompt `containernet>`. A command that starts with a node name runs in that node. For example:
+After the network starts, the Mininet CLI shows the prompt `containernet>`. If a command starts with the name of a node, it runs in that node. For example:
 
 - `containernet> d1 ip address` shows the addresses of container `d1`.
 - `containernet> d1 ping -c4 d2` pings from `d1` to `d2`.
@@ -158,22 +184,22 @@ After the start of the network, the Mininet CLI shows the prompt `containernet>`
 
 `containernet> exit` ends the CLI. The script then stops the network.
 
-From another shell, `util/m d1 hostname` runs a command in the container `d1`.
+From another shell, the helper script `util/m` of the clone runs a command in a node of a running lab. For example, `util/m d1 hostname` runs `hostname` in the container `d1`.
 
 The `mn` command starts a standard topology without a script, for example:
 
 ```bash
-sudo env PATH="$PATH" mn --test pingall
+sudo venv/bin/mn --test pingall
 ```
 
-`sudo env PATH="$PATH" mn -h` lists the options of `mn`.
+`sudo venv/bin/mn -h` lists the options of `mn`.
 
 ### Run a client-server example
 
-This example emulates a web server and a client that sends requests to it. It needs a server image and a client image.
+This example emulates a web server and a client that sends requests to it. It needs a Docker image for the server and one for the client.
 First, change into the `examples/basic_webserver` directory. It holds the Python web server `app.py`, the two Dockerfiles and the topology script `demo.py`.
 
-The `docker` commands use `sudo`, because the installation does not add your user to the `docker` group. If you added your user to the `docker` group as described [here](https://docs.docker.com/engine/install/linux-postinstall/), you can omit `sudo`.
+The `docker` commands use `sudo`, because the installation does not add your user to the `docker` group. If you added your user to the `docker` group (see [Linux post-installation steps for Docker Engine](https://docs.docker.com/engine/install/linux-postinstall/)), you can omit `sudo` in the `docker` commands.
 
 To build the server image, run:
 
@@ -187,10 +213,10 @@ The client sends a request with `curl`. To build the client image, run:
 sudo docker build -f Dockerfile.client -t test_client:latest .
 ```
 
-Then start the topology script `demo.py`:
+Then start the topology script `demo.py`. The venv is two directories up, in the `containernet` directory:
 
 ```bash
-sudo env PATH="$PATH" python3 demo.py
+sudo ../../venv/bin/python3 demo.py
 ```
 
 If the example works, it shows this output:
@@ -225,7 +251,7 @@ CLI(net)
 net.stop()
 ```
 
-You can also add hosts with resource restrictions or mounted volumes:
+You can also add hosts with resource limits or with mounted volumes:
 
 ```python
 from mininet.node import Docker
@@ -239,7 +265,14 @@ d4 = net.addDocker('d4', dimage="containernet_example:debian13", volumes=["/:/mn
 # ...
 ```
 
-A link with `cls=TCLink` gets a delay, a bandwidth, a loss and a jitter:
+In this script:
+
+- `d1` has no limits.
+- `d2` can use 25,000 microseconds of CPU time in each period of 50,000 microseconds, so at most half of one CPU.
+- `d3` shows the second way to add a Docker host: `addHost()` with `cls=Docker`. `cpu_shares=20` gives it a low CPU weight. The default weight of Docker is 1024, so `d3` gets less CPU time than the other containers when the CPU is busy.
+- `d4` sees the root directory `/` of the machine at `/mnt/vol1`, with read and write access. The format is the same as for `docker run -v`.
+
+A link with `cls=TCLink` can limit the bandwidth and add delay, packet loss and jitter. This link has a delay of 100 ms and a bandwidth of 1 Mbit/s:
 
 ```python
 from mininet.link import TCLink
@@ -251,86 +284,91 @@ net.addLink(s1, s2, cls=TCLink, delay='100ms', bw=1)
 
 ### Clean up a stopped lab
 
-If a topology script stops before its end, run this command:
+If a topology script stops before its end, for example after an error, parts of the lab can stay on the machine. To remove them, run this command in the `containernet` directory:
 
 ```bash
-sudo env PATH="$PATH" mn -c
+sudo venv/bin/mn -c
 ```
 
 `mn -c` removes these parts:
 
-- The node shells with their processes, `/var/log/mininet` and the X11 tunnels.
-- The Open vSwitch bridges with the mark of Containernet, the key `external-ids:containernet`.
-- The links `<node>-eth<n>` and the veth pairs `cnxv<n>a` of `addExternal()`.
-- The containers with the label `com.containernet`, with their anonymous volumes.
+- The shells of the nodes with their processes, the directory `/var/log/mininet` and the X11 tunnels (the tunnels that let a node open a graphical window, for example an `xterm`).
+- The Open vSwitch bridges that Containernet created. Containernet marks each of its bridges with the key `external-ids:containernet`.
+- The network interfaces of the links, named `<node>-eth<n>`, and the interface pairs `cnxv<n>a` that `addExternal()` creates.
+- The containers with the label `com.containernet`, together with their anonymous volumes.
 
-Two of these steps go by the name only. `mn -c` deletes each interface in the root namespace with a name of the form `<text>-eth<n>`, whatever program made it. It kills each shell of the form `bash --norc -is mininet:<name>`, also the shells of a plain Mininet on the same machine.
+Two of these steps find their targets by name only, so they can also remove things that Containernet did not create:
 
-`mn -c` does not remove the iptables rules of a `NAT` node, the Linux bridges of `LinuxBridge` (`--switch lxbr`) and the cgroups of a `CPULimitedHost`. It also does not put back `net.ipv4.ip_forward` and `net.ipv6.conf.all.forwarding`, which `NAT` and `LinuxRouter` set. `net.stop()` removes these parts and puts the values back.
+- `mn -c` deletes each interface of the machine (in the root network namespace) whose name has the form `<text>-eth<n>`, no matter which program created it.
+- `mn -c` kills each shell of the form `bash --norc -is mininet:<name>`. This includes the shells of a plain Mininet on the same machine.
+
+`mn -c` does not remove the iptables firewall rules of a `NAT` node, the Linux bridges of a `LinuxBridge` switch (`--switch lxbr`) or the cgroups of a `CPULimitedHost`. It also does not restore the settings `net.ipv4.ip_forward` and `net.ipv6.conf.all.forwarding`, which `NAT` and `LinuxRouter` change. Only a normal stop with `net.stop()` removes these parts and restores these settings.
 
 Versions before 4 did not mark their Open vSwitch bridges, so `mn -c` keeps them. To remove a bridge that such a version left, run `sudo ovs-vsctl del-br <bridge>`.
 
 ## What is new in version 4
 
-Version 4 attaches devices of the host to a lab, removes parts that do not work on current systems and changes some defaults. This section shows the main new features. [Breaking changes](#breaking-changes) lists what a script of version 3 must change.
+Version 4 can attach network devices of the machine to a lab. It also removes parts that do not work on current systems and changes some defaults. This section shows the main new features. [Breaking changes](#breaking-changes) lists what a script for version 3 must change.
 
-### Host devices and VMs on a lab switch
+### Devices of the machine and VMs on a lab switch
 
-`net.addExternal( name, switch )` of the class `Containernet` attaches a device that exists before the lab starts. The device can be a plain interface, a Linux bridge, a libvirt network bridge or a Docker network with the driver `bridge`. The switch must be an `OVSSwitch`. The method returns the switch port.
+`net.addExternal( name, switch )` of the class `Containernet` connects a lab switch to a network device that already exists on the machine before the lab starts. The device can be a plain network interface, a Linux bridge, the bridge of a libvirt network or a Docker network with the driver `bridge`. The switch must be an `OVSSwitch`. The method returns the new port of the switch.
 
 ```python
 net.addExternal( 'virbr5', s1 )
 ```
 
-A call after `net.start()` also adds the port to the running switch. The method refuses a plain interface with an IPv4 address, so the management NIC stays safe.
+If you call it after `net.start()`, it also adds the port to the running switch. The method refuses a plain interface that has an IPv4 address. This protects the network connection of the machine: you cannot attach it to a lab by mistake.
 
-The example `examples/vmnet.py` attaches lab NICs, tap devices and bridges and can serve DHCP and DNS. [doc/vm-integration.md](doc/vm-integration.md) connects VMs to a lab, with Containernet inside a VM or on the hypervisor host.
+The example `examples/vmnet.py` attaches lab network cards, tap devices and bridges, and it can serve DHCP and DNS to them. [doc/vm-integration.md](doc/vm-integration.md) shows how to connect VMs to a lab, with Containernet inside a VM or on the machine that runs the VMs.
 
 ### Docker Compose networks in a lab
 
-A Compose project runs unchanged. A small override file gives its network a fixed subnet and a bridge name, and `addExternal()` attaches a lab switch to that bridge. The directory `examples/compose_network/` holds a full example. [doc/compose-networks.md](doc/compose-networks.md) has the steps.
+A Docker Compose project can join a lab without changes to its own files. A small override file gives the network of the project a fixed subnet and a fixed bridge name. Then `addExternal()` attaches a lab switch to that bridge. The directory `examples/compose_network/` holds a full example. [doc/compose-networks.md](doc/compose-networks.md) has the steps.
 
 ### A fake internet in a box
 
-`examples/internetinabox.py` shows most of the new features in one lab. It has 12 FRR routers. 11 of them form five autonomous systems, and the home gateway runs only static routes. The routers connect two libvirt networks and a Compose project, with IPv4 and IPv6. The exit to the internet carries IPv4 only, and NAT64 gives the lab IPv6 to the outside. The example needs libvirt and Docker Compose. [doc/internetinabox.md](doc/internetinabox.md) is the guide.
+`examples/internetinabox.py` shows most of the new features in one lab. It emulates a small internet with 12 routers that run FRR (a routing program). 11 of these routers form five autonomous systems, the networks of separate providers that exchange routes with BGP. The twelfth router is a home router with only static routes. The routers connect two libvirt networks and a Compose project, with IPv4 and IPv6. The exit to the real internet carries IPv4 only. NAT64 translates the IPv6 packets of the lab into IPv4 packets, so the lab can reach the outside over IPv6 too. The example needs libvirt and Docker Compose. [doc/internetinabox.md](doc/internetinabox.md) is the guide.
 
 ```bash
-sudo env PATH="$PATH" python3 examples/internetinabox.py
+sudo venv/bin/python3 examples/internetinabox.py
 ```
 
 ### Podman as a second engine
 
-The playbook option `-e containernet_engine=podman` installs Podman in place of Docker. The Python code stays on the Docker API, and Podman serves this API on its socket. The Podman support is best effort. Docker stays the default. [doc/podman.md](doc/podman.md) has the details.
+The playbook option `-e containernet_engine=podman` installs Podman instead of Docker. The Python code still talks to the Docker API, and Podman offers the same API on its socket. Podman support is best effort. Docker stays the default. [doc/podman.md](doc/podman.md) has the details.
 
 ### Lab images without network tools
 
-Containernet runs `ip`, `tc` and `ethtool` for a Docker host on the host, in the network namespace of the container. The image of a Docker host needs `bash`, but no `ip` and no `ifconfig`. So a plain image such as `debian:13` works as a lab host.
+Containernet runs `ip`, `tc` and `ethtool` for a Docker host from the machine, inside the network namespace of the container. So the image of a Docker host needs `bash`, but not `ip` or `ifconfig`. A plain image such as `debian:13` works as a lab host.
 
 ### LinuxRouter for IPv4 and IPv6
 
-`LinuxRouter` of `mininet.nodelib` is a node that forwards IPv4 and IPv6 between its links. At its stop, it puts the forwarding settings back. `examples/linuxrouter.py` uses it.
+`LinuxRouter` of `mininet.nodelib` is a node that forwards IPv4 and IPv6 packets between its links. When it stops, it restores the forwarding settings of the machine. `examples/linuxrouter.py` uses it.
 
 ### New options of addDocker()
 
-A container publishes no port on the host by default. Before version 4, Docker published each exposed port of a container on all addresses of the host. To get this behavior back, give `publish_all_ports=True` to `addDocker()`. To publish one port, give `ports` and `port_bindings`, for example `ports=[80], port_bindings={80: 8080}`.
+A container publishes no port on the machine by default. Before version 4, Docker published each exposed port of a container on all addresses of the machine. To get this behavior back, give `publish_all_ports=True` to `addDocker()`. To publish one port, give `ports` and `port_bindings`. For example, `ports=[80], port_bindings={80: 8080}` makes port 80 of the container available on port 8080 of the machine.
 
-`extra_hosts` adds names to `/etc/hosts` of a container, also with `network_mode='none'`. An example is `extra_hosts={'server.lab': '10.0.0.2'}`.
+`extra_hosts` adds names to the file `/etc/hosts` of a container. It also works with `network_mode='none'`. An example is `extra_hosts={'server.lab': '10.0.0.2'}`.
 
-`cgroupns='private'` or `cgroupns='host'` sets the cgroup namespace of a container, for example for systemd as PID 1. Without it, the container gets the default of the engine.
+Some options help to run a container with systemd as its main process (PID 1):
 
-`security_opt` gives a list of security options to the engine, as `docker run --security-opt` does. An example is `security_opt=['apparmor=unconfined']` for systemd as PID 1 on a host with AppArmor. Without it, the container gets the default of the engine.
+- `cgroupns='private'` or `cgroupns='host'` sets the cgroup namespace of a container. Without it, the container gets the default of the engine.
+- `security_opt` gives a list of security options to the engine, as `docker run --security-opt` does. An example is `security_opt=['apparmor=unconfined']` on a machine with AppArmor. Without it, the container gets the default of the engine.
+- `stop_signal` sets the signal that stops the main process of a container, for example `stop_signal='SIGRTMIN+3'` for systemd. `stop_timeout` gives the main process that many seconds after the signal. After that time, the engine kills it. Without `stop_timeout`, the stop of the lab kills each container at once, with no time for a clean shutdown.
 
-`stop_signal` sets the signal that stops the main process of a container, for example `stop_signal='SIGRTMIN+3'` for systemd as PID 1. `stop_timeout` gives the main process that many seconds after the signal, then the engine kills it. Without `stop_timeout`, the stop of the lab kills each container at once, so it gets no time for a clean shutdown.
+`cgroup_parent` sets the parent cgroup of a container. Without it, the container uses the parent cgroup that Docker uses by default.
 
-`cgroup_parent` sets the cgroup parent of a container. Without it, the container uses the cgroup parent of Docker.
-
-A container also gets `eth0` on a Docker network by default. `Containernet( dockerNetMode='none' )` gives `network_mode='none'` to each `addDocker()` without `network_mode`. Then the lab links are the only network of these containers. The `network_mode` of a host wins.
+By default, each container also gets an interface `eth0` on a Docker network, in addition to its lab links. `Containernet( dockerNetMode='none' )` gives `network_mode='none'` to each `addDocker()` call that sets no `network_mode` itself. Then the lab links are the only network of these containers. A `network_mode` that a host sets itself takes priority.
 
 ### Detached commands
 
-`d1.cmdDetached( '<command>' )` runs a command in the container without the control shell of the host, and it returns at once. Use it to start a service. The service keeps running when the script exits without `net.stop()`. The output of the command goes nowhere, so send it to a file.
+Containernet keeps a control shell in each node. The `cmd()` method of a node sends commands to this shell and waits for their output.
 
-`cleanup()` of a node closes its control shell and its pty. The container or the switch keeps running. A later `cmd()` of a Docker host starts a new control shell.
+`d1.cmdDetached( '<command>' )` runs a command in the container through the engine, without the control shell, and returns at once. Use it to start a service. The service keeps running when the script exits without `net.stop()`. The output of the command is not kept, so redirect it to a file.
+
+`cleanup()` of a node closes its control shell and its terminal (pty). The container or the switch keeps running. A later `cmd()` of a Docker host starts a new control shell.
 
 This script starts a service and exits. The lab keeps running until `mn -c` removes it:
 
@@ -351,38 +389,38 @@ for node in net.hosts + net.switches:
 
 ### A cleanup that keeps other bridges and containers
 
-`mn -c` removes only the Open vSwitch bridges and the containers with the mark of Containernet. Other Open vSwitch bridges, the bridges of a hypervisor and the containers of other programs stay. Interfaces and node shells still go by their names, see [Clean up a stopped lab](#clean-up-a-stopped-lab). The `NAT` node adds and removes only its own firewall rules, so the rules of Docker and libvirt stay. [Changed behavior](#changed-behavior) lists the details.
+`mn -c` removes only the Open vSwitch bridges and the containers that carry the mark of Containernet. Other Open vSwitch bridges, the bridges of a hypervisor such as libvirt, and the containers of other programs stay. Interfaces and node shells are still found by their names, see [Clean up a stopped lab](#clean-up-a-stopped-lab). The `NAT` node adds and removes only its own firewall rules, so the rules of Docker and libvirt stay. [Changed behavior](#changed-behavior) lists the details.
 
 ### Interface names
 
-`addLink()` names the interfaces of a link `<node>-eth<n>`, for example `h1-eth0`. `<n>` is the port number. Linux takes at most 15 characters for an interface name. If `<node>-eth<n>` is longer, the name is `<the first 4 characters of the node><tag>-eth<n>`. For example, the node `mail-server` gets `mailab9f-eth0`. The tag has 4 hex digits from the CRC-32 of the node name. Each node of the program gets its own tag, and the tag is the same on each run. From port 1000 on, the name keeps only 3 characters of the node. A name that fits stays as it is.
+`addLink()` names the interfaces of a link `<node>-eth<n>`, for example `h1-eth0`. `<n>` is the port number. Linux allows at most 15 characters in an interface name. If `<node>-eth<n>` is longer, Containernet shortens the node part to the first 4 characters of the node name plus a tag of 4 hex digits: `<first 4 characters><tag>-eth<n>`. For example, the node `mail-server` gets `mailab9f-eth0`. Containernet computes the tag from the CRC-32 checksum of the node name. Each node in the program gets a different tag, and a node gets the same tag on each run. From port 1000 on, the name keeps only 3 characters of the node name. A name that fits stays as it is.
 
-In a script, `link.intf1.name` and `link.intf2.name` give the interface names of a link. `host.intf().name` gives the first interface of a host.
+In a script, `link.intf1.name` and `link.intf2.name` give the interface names of a link. `host.intf().name` gives the name of the first interface of a host.
 
-A switch name has at most 15 characters, because the switch has a device with that name. `addSwitch()` raises an exception for a longer name.
+A switch name can have at most 15 characters, because Linux creates a network device with the name of the switch. `addSwitch()` raises an exception for a longer name.
 
 ### Datapath ids
 
-A switch without `dpid` gets its datapath id from the first number in its name, for example 1 for `s1` and `0x17` for `s23`. A name without a number gives the first 16 hex digits of the SHA-256 of the name. If another switch of the network has that id already, the new switch also gets the id from the hash. If the hash id is taken too, the hash of `<name>/1`, `<name>/2` and so on gives the id. So `sw-lan10` gets `0xa`, and a later `sw-dmz10` gets an id from its hash. The id is the same on each run of the same topology. `switch.dpid` gives the id in a script. `addSwitch()` raises an exception for an explicit `dpid` that another switch of the network has.
+Each OpenFlow switch has a datapath id (dpid), a number that identifies it to the controller. If you give a switch no `dpid`, Containernet takes the id from the first number in the switch name. For example, `s1` gets 1 and `s23` gets `0x17` (23 in hex). If the name has no number, the id is the first 16 hex digits of the SHA-256 hash of the name. If another switch of the network already has the id, the new switch also gets the id from the hash. If the hash id is taken too, Containernet tries the hash of `<name>/1`, `<name>/2` and so on. For example, `sw-lan10` gets `0xa`, and a later `sw-dmz10` gets an id from its hash. The id is the same on each run of the same topology. `switch.dpid` gives the id in a script. `addSwitch()` raises an exception if you give a `dpid` that another switch of the network already has.
 
 ### Current system tools
 
 - Containernet runs on Python 3 only.
 - `CPULimitedHost` and `mnexec -g` use cgroup v2, the default of each supported system.
-- Containernet sets links and addresses with `ip` of `iproute2`, not with `ifconfig`. The install has no `net-tools` and no `bridge-utils`. `intf.ifconfig( 'up' )` and `intf.ifconfig( 'down' )` still work and use `ip`.
-- `Controller` runs `ovs-testcontroller` of Open vSwitch.
-- One install path: the playbook `ansible/install.yml`, then `pip install` in a venv.
+- Containernet sets links and addresses with the `ip` command of `iproute2`, not with `ifconfig`. The install has no `net-tools` and no `bridge-utils`. `intf.ifconfig( 'up' )` and `intf.ifconfig( 'down' )` still work, and they use `ip`.
+- `Controller` runs `ovs-testcontroller`, the test controller of Open vSwitch.
+- There is one install path: the playbook `ansible/install.yml`, then `pip install` in a venv.
 
 ### Tests in throwaway machines
 
-`make testall` runs the whole suite in one machine: the unit tests, the example tests and the checks. A check is a shell script that tests one user action, for example a documented command. [Tests](#tests) has the commands.
+`make testall` runs the whole test suite on one machine: the unit tests, the example tests and the checks. A check is a shell script that tests one user action, for example a command of this file. The tests change the machine, so run them only on a throwaway machine, for example a new VM that you delete after the tests. [Tests](#tests) has the commands.
 
 ## Guides
 
-- [doc/vm-integration.md](doc/vm-integration.md): connect VMs and host devices to a lab with `addExternal()`.
+- [doc/vm-integration.md](doc/vm-integration.md): connect VMs and network devices of the machine to a lab with `addExternal()`.
 - [doc/compose-networks.md](doc/compose-networks.md): connect the network of a Docker Compose project to a lab.
 - [doc/internetinabox.md](doc/internetinabox.md): the fake internet example with FRR routers, IPv4 and IPv6.
-- [doc/podman.md](doc/podman.md): use Podman in place of Docker.
+- [doc/podman.md](doc/podman.md): use Podman instead of Docker.
 - [doc/design.md](doc/design.md): the main design decisions and their reasons.
 - [examples/README.md](examples/README.md): the examples of Mininet and the Containernet examples `internetinabox.py` and `vmnet.py`.
 - [checks/README.md](checks/README.md): how the checks run and how to add one.
@@ -390,7 +428,7 @@ A switch without `dpid` gets its datapath id from the first number in its name, 
 
 ## Breaking changes
 
-Some scripts and commands of version 3 need changes for version 4. The common removed choices and options of `mn` stop it with an error that names the replacement. The import of `UserSwitch`, `IVSSwitch`, `NOX`, `Ryu` or `TCULink` does the same.
+Some scripts and commands for version 3 need changes for version 4. If you use a common removed choice or option of `mn`, `mn` stops with an error that names the replacement. An import of `UserSwitch`, `IVSSwitch`, `NOX`, `Ryu` or `TCULink` also fails with an error that names the replacement.
 
 ### Removed parts and their replacements
 
@@ -423,7 +461,7 @@ Some scripts and commands of version 3 need changes for version 4. The common re
 | The image `ubuntu:trusty` in the examples and the tests | `containernet_example:debian13`, which the playbook builds |
 | `examples/ray_distributed_learning/`, `examples/proxied_webserver/` and `examples/docker_cpuset.py` | None. `examples/basic_webserver/` shows a server and a client. |
 | The packages `net-tools`, `bridge-utils` and `telnet` of the install | `ip`, `bridge` and `ss` of `iproute2`, and `/dev/tcp` of `bash` |
-| `pytest` and `pexpect` as run-time needs of the package | The extra `test`: `pip install ".[test]"` |
+| `pytest` and `pexpect` as run-time dependencies of the package | The extra `test`: `pip install ".[test]"` |
 | Faultynet: `mininet/fault_injectors.py`, `mininet/faultlogger.py`, `mininet/fault_controllers/`, `examples/faultinjector_examples/` and the parameters `faultFilepath` and `faultControllerStarter` of `Mininet` | None. |
 | `Python3`, `BaseString`, `Encoding`, `decode()`, `encode()` and `checkRun()` of `mininet.util` | `True`, `str`, `'utf-8'`, `bytes.decode()`, `str.encode()` and `subprocess.check_call()` |
 | `OVSSwitch.isOldOVS()` | None. Each supported system ships Open vSwitch 2.17 or later. |
@@ -441,14 +479,14 @@ Two old names of Mininet still work. `mn --switch ovsk` means `--switch ovs`. `i
 - `Controller` and the default controller of `mn` run `ovs-testcontroller` of Open vSwitch. Version 3 ran `controller` of the OpenFlow reference code.
 - The controllers write their logs to `/var/log/mininet`, for example `c0.log`. Version 3 wrote them to `/tmp`.
 - `mn` ends with exit code 1 after an error in the lab. Version 3 ended with exit code 0.
-- A Docker host publishes no port on the host by default. Give `publish_all_ports=True` for the old behavior. The section [New options of addDocker()](#new-options-of-adddocker) has an example.
-- A Docker host uses the cgroup parent of Docker. Version 3 used the fixed parent `mininetcgroup.slice`. The parameter `cgroup_parent` of `addDocker()` sets another parent.
+- A Docker host publishes no port on the machine by default. Give `publish_all_ports=True` for the old behavior. The section [New options of addDocker()](#new-options-of-adddocker) has an example.
+- A Docker host uses the parent cgroup of Docker. Version 3 used the fixed parent `mininetcgroup.slice`. The parameter `cgroup_parent` of `addDocker()` sets another parent.
 - A failed pull of an image raises `docker.errors.APIError`. Version 3 ignored the error.
 - `retry()` of `mininet.util` raises an exception when the last try fails. Version 3 ended the program with `exit( 1 )`.
-- `pip install .` installs only `docker` as a run-time need.
+- `pip install .` installs only `docker` as a run-time dependency.
 - `examples/containernet_topology_example.py` builds a tree of 4 Docker hosts. Version 3 built a tree of 10,000 Docker hosts.
 - A node with a long name gets a short default interface name, see [Interface names](#interface-names). Version 3 failed with an error of `ip link`.
-- `addSwitch()` refuses a switch name of more than 15 characters. Version 3 made a switch without its device.
+- `addSwitch()` refuses a switch name of more than 15 characters. Version 3 created a switch without its network device.
 - Two switches of a network never get the same datapath id, see [Datapath ids](#datapath-ids). Version 3 gave `sw-lan10` and `sw-dmz10` the same id and raised an exception for a name without a number.
 
 ### Known limits
@@ -456,16 +494,18 @@ Two old names of Mininet still work. `mn --switch ovsk` means `--switch ovs`. `i
 - The guides [doc/vm-integration.md](doc/vm-integration.md) and [doc/compose-networks.md](doc/compose-networks.md) are drafts. A command block with the mark "not tested" did not run in a test. This includes the blocks for VMware Workstation and VirtualBox.
 - `addExternal()` attaches devices only to an `OVSSwitch`. Containernet does not start or configure VMs.
 - The examples `vmnet.py` and `compose_network/lab.py` use IPv4 only. [doc/internetinabox.md](doc/internetinabox.md) describes a lab with IPv4 and IPv6. [doc/compose-networks.md](doc/compose-networks.md) lists the limits of a Compose network in a lab.
-- `examples/internetinabox.py` needs libvirt, which the install does not give.
+- `examples/internetinabox.py` needs libvirt, which the install does not install.
 - A `CPULimitedHost` needs cgroup v2. On a system that boots with cgroup v1, `CPULimitedHost` raises an error.
-- The nested Docker deployment does not support the resource limits of containers.
+- The nested Docker deployment does not support resource limits for containers.
 - Podman needs Podman 5.1 or later and no Docker on the same machine. [doc/podman.md](doc/podman.md) lists the supported systems and the differences from Docker.
 
 ## Tests
 
-The tests need root rights, and they change the network, the firewall and the Docker state of the machine. So run them only in a throwaway VM with a finished install. Install Containernet with the extra `test`, for example `pip install -e ".[test]"`.
+The tests need root rights, and they change the network, the firewall and the Docker state of the machine. So run them only in a throwaway VM, after a complete install. Install Containernet with the extra `test`, for example `pip install -e ".[test]"`.
 
-`make test` runs `pytest` on `mininet/test/` and on the example tests without the mark `slow`:
+The tests start `pytest`, `python` and `mn` by name, so as root they need the `PATH` of your venv. `env PATH="$PATH"` gives it to them. Run the two commands below in the clone, with the venv active.
+
+`make test` runs `pytest` on the unit tests in `mininet/test/` and on the example tests that do not have the mark `slow`:
 
 ```bash
 sudo env PATH="$PATH" make test
@@ -477,7 +517,7 @@ sudo env PATH="$PATH" make test
 sudo env PATH="$PATH" make slowtest
 ```
 
-`make testall` runs the whole suite: the unit tests and the example tests as root, then the checks as the user. Run it as a normal user with `sudo` rights, in the venv:
+`make testall` runs the whole suite: first the unit tests and the example tests as root, then the checks as your user. Run it as a normal user with `sudo` rights, with the venv active:
 
 ```bash
 make testall
@@ -485,7 +525,7 @@ make testall
 
 `make testall` runs only in a VM, on a GitHub-hosted runner of GitHub Actions, or with `THROWAWAY=yes`. On any other machine, it refuses to run. On a throwaway machine that is not a VM, run `make testall THROWAWAY=yes`.
 
-`SUITE` selects the parts, and `PYTEST_ARGS` gives arguments to `pytest`. This command runs one check:
+`SUITE` selects the parts of the suite, and `PYTEST_ARGS` gives arguments to `pytest`. This command runs only one check:
 
 ```bash
 make testall SUITE=checks PYTEST_ARGS='-k 16-nat-rules'
@@ -495,7 +535,7 @@ make testall SUITE=checks PYTEST_ARGS='-k 16-nat-rules'
 
 ## Contributing
 
-Your contributions are very welcome. Report a problem on the [issue page](https://github.com/MeatBunny/containernet/issues) of this fork, not to the upstream project. Send a change as a pull request to [this fork](https://github.com/MeatBunny/containernet).
+Contributions are very welcome. Report a problem on the [issue page](https://github.com/MeatBunny/containernet/issues) of this fork, not to the upstream project. Send a change as a pull request to [this fork](https://github.com/MeatBunny/containernet).
 
 Test your change with the whole suite in a throwaway VM with `make testall`, see [Tests](#tests).
 

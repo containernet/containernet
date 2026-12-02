@@ -9,10 +9,11 @@ M=/usr/share/man/man1
 trap '[ $had = 1 ] || sudo rm -f $M/mn.1' EXIT
 v=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' "$D/mininet/net.py"); echo "VERSION of mininet/net.py: $v"
 
-echo "== README step, in a copy of the tree (the venv of the install is active)"
-cmd=$(grep -Ex 'sudo env PATH=("\$PATH"|\$PATH) make install-manpages' "$D/README-beta.md"); echo "README: $cmd"
+echo "== README step, in a copy of the tree with the venv of the install as venv/"
+cmd=$(grep -Fx 'sudo make install-manpages PYTHON=venv/bin/python3' "$D/README-beta.md"); echo "README: $cmd"
 [ -n "$cmd" ] || fail "the README has no man page step"
 copy "$CHECK_DIR/cn"; cd "$CHECK_DIR/cn" || fail "no copy"
+ln -s "$VIRTUAL_ENV" venv || fail "no venv/ in the copy"
 # The README line as written, with a directory with a space in PATH
 PATH="$CHECK_DIR/a dir:$PATH" bash -c "$cmd" > "$CHECK_DIR/man.log" 2>&1; rc=$?; tail -n 4 "$CHECK_DIR/man.log"; echo "exit code $rc"
 [ "$rc" = 0 ] || fail "make install-manpages exit code $rc"
