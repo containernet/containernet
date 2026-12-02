@@ -215,5 +215,5 @@ sudo iptables -I DOCKER-USER -i virbr5 -o virbr5 -j ACCEPT
 
 ## Limits
 
-- The example `vmnet.py` uses IPv4 only.
+- The example `vmnet.py` uses IPv4 only. [internetinabox.md](internetinabox.md) describes a lab with IPv4 and IPv6 on two libvirt networks.
 - Containernet does not start or configure VMs.

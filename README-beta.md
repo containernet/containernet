@@ -290,7 +290,7 @@ A Compose project runs unchanged. A small override file gives its network a fixe
 
 ### A fake internet in a box
 
-`examples/internetinabox.py` shows most of the new features in one lab. It has 12 FRR routers. 11 of them form five autonomous systems, and the home gateway runs only static routes. The routers connect two libvirt networks and a Compose project, with IPv4 and IPv6. The exit to the internet carries IPv4 only, and NAT64 gives the lab IPv6 to the outside. The example needs libvirt and Docker Compose.
+`examples/internetinabox.py` shows most of the new features in one lab. It has 12 FRR routers. 11 of them form five autonomous systems, and the home gateway runs only static routes. The routers connect two libvirt networks and a Compose project, with IPv4 and IPv6. The exit to the internet carries IPv4 only, and NAT64 gives the lab IPv6 to the outside. The example needs libvirt and Docker Compose. [doc/internetinabox.md](doc/internetinabox.md) is the guide.
 
 ```bash
 sudo env PATH="$PATH" python3 examples/internetinabox.py
@@ -379,6 +379,7 @@ A switch without `dpid` gets its datapath id from the first number in its name, 
 
 - [doc/vm-integration.md](doc/vm-integration.md): connect VMs and host devices to a lab with `addExternal()`.
 - [doc/compose-networks.md](doc/compose-networks.md): connect the network of a Docker Compose project to a lab.
+- [doc/internetinabox.md](doc/internetinabox.md): the fake internet example with FRR routers, IPv4 and IPv6.
 - [doc/podman.md](doc/podman.md): use Podman in place of Docker.
 - [examples/README.md](examples/README.md): the examples of Mininet and the Containernet examples `internetinabox.py` and `vmnet.py`.
 - [checks/README.md](checks/README.md): how the checks run and how to add one.
@@ -450,7 +451,7 @@ Two old names of Mininet still work. `mn --switch ovsk` means `--switch ovs`. `i
 
 - The guides [doc/vm-integration.md](doc/vm-integration.md) and [doc/compose-networks.md](doc/compose-networks.md) are drafts. A command block with the mark "not tested" did not run in a test. This includes the blocks for VMware Workstation and VirtualBox.
 - `addExternal()` attaches devices only to an `OVSSwitch`. Containernet does not start or configure VMs.
-- The examples `vmnet.py` and `compose_network/lab.py` use IPv4 only. [doc/compose-networks.md](doc/compose-networks.md) lists the limits of a Compose network in a lab.
+- The examples `vmnet.py` and `compose_network/lab.py` use IPv4 only. [doc/internetinabox.md](doc/internetinabox.md) describes a lab with IPv4 and IPv6. [doc/compose-networks.md](doc/compose-networks.md) lists the limits of a Compose network in a lab.
 - `examples/internetinabox.py` needs libvirt, which the install does not give.
 - A `CPULimitedHost` needs cgroup v2. On a system that boots with cgroup v1, `CPULimitedHost` raises an error.
 - The nested Docker deployment does not support the resource limits of containers.

@@ -125,4 +125,4 @@ The frames enter through the bridge of the network, so the Docker rules for that
 - Without `inhibit_ipv4`, the services keep the Docker gateway as their default route. A lab node outside the Compose subnet then needs source NAT on a lab router.
 - The DNS server of Docker answers only inside the service containers. Lab nodes use the addresses of the services.
 - The bridge has the gateway address of Docker. A lab node with a default route to that address reaches the internet through the NAT of Docker.
-- The example `lab.py` uses IPv4 only. The section "A lab router as the gateway, with IPv6" shows IPv6.
+- The example `lab.py` uses IPv4 only. The section "A lab router as the gateway, with IPv6" and [internetinabox.md](internetinabox.md) show IPv6.
