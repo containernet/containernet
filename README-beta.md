@@ -58,7 +58,7 @@ Run the Ansible playbook to install the dependencies:
 sudo ansible-playbook -i "localhost," -c local containernet/ansible/install.yml
 ```
 
-The playbook installs the packages, Docker and Open vSwitch. It builds and installs `mnexec` and builds the example image `containernet_example:debian13`. If NetworkManager is installed, the playbook also tells it to leave the devices of a lab alone.
+The playbook installs the packages, Docker and Open vSwitch. It builds and installs `mnexec` and builds the example image `containernet_example:debian13`. If NetworkManager is installed, the playbook also tells it to leave the devices of a lab alone ([doc/vm-integration.md](doc/vm-integration.md)).
 
 The clone can have any name and any place. Give the path of its `ansible/install.yml` to the playbook. You can run the playbook again, for example after a `git pull`.
 
@@ -282,11 +282,11 @@ net.addExternal( 'virbr5', s1 )
 
 A call after `net.start()` also adds the port to the running switch. The method refuses a plain interface with an IPv4 address, so the management NIC stays safe.
 
-The example `examples/vmnet.py` attaches lab NICs, tap devices and bridges and can serve DHCP and DNS.
+The example `examples/vmnet.py` attaches lab NICs, tap devices and bridges and can serve DHCP and DNS. [doc/vm-integration.md](doc/vm-integration.md) connects VMs to a lab, with Containernet inside a VM or on the hypervisor host.
 
 ### Docker Compose networks in a lab
 
-A Compose project runs unchanged. A small override file gives its network a fixed subnet and a bridge name, and `addExternal()` attaches a lab switch to that bridge. The directory `examples/compose_network/` holds a full example.
+A Compose project runs unchanged. A small override file gives its network a fixed subnet and a bridge name, and `addExternal()` attaches a lab switch to that bridge. The directory `examples/compose_network/` holds a full example. [doc/compose-networks.md](doc/compose-networks.md) has the steps.
 
 ### A fake internet in a box
 
@@ -377,6 +377,8 @@ A switch without `dpid` gets its datapath id from the first number in its name, 
 
 ## Guides
 
+- [doc/vm-integration.md](doc/vm-integration.md): connect VMs and host devices to a lab with `addExternal()`.
+- [doc/compose-networks.md](doc/compose-networks.md): connect the network of a Docker Compose project to a lab.
 - [examples/README.md](examples/README.md): the examples of Mininet and the Containernet examples `internetinabox.py` and `vmnet.py`.
 - [checks/README.md](checks/README.md): how the checks run and how to add one.
 - The [Mininet website](http://mininet.org/) has the documentation of Mininet. `pydoc mininet.net` shows the API.
@@ -445,8 +447,9 @@ Two old names of Mininet still work. `mn --switch ovsk` means `--switch ovs`. `i
 
 ### Known limits
 
+- The guides [doc/vm-integration.md](doc/vm-integration.md) and [doc/compose-networks.md](doc/compose-networks.md) are drafts. A command block with the mark "not tested" did not run in a test. This includes the blocks for VMware Workstation and VirtualBox.
 - `addExternal()` attaches devices only to an `OVSSwitch`. Containernet does not start or configure VMs.
-- The examples `vmnet.py` and `compose_network/lab.py` use IPv4 only.
+- The examples `vmnet.py` and `compose_network/lab.py` use IPv4 only. [doc/compose-networks.md](doc/compose-networks.md) lists the limits of a Compose network in a lab.
 - `examples/internetinabox.py` needs libvirt, which the install does not give.
 - A `CPULimitedHost` needs cgroup v2. On a system that boots with cgroup v1, `CPULimitedHost` raises an error.
 - The nested Docker deployment does not support the resource limits of containers.
