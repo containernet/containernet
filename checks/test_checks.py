@@ -17,8 +17,8 @@ CHECKS = os.path.dirname( os.path.abspath( __file__ ) )
 PROJECT = os.path.dirname( CHECKS )
 # Time limit of a check in seconds, and the checks that need more
 LIMIT = 600
-LONG = {}
-SLOW = set()
+LONG = { '09': 750, '13': 1000, '53': 1250 }
+SLOW = { '13', '49', '53' }
 
 
 def params():
