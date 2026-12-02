@@ -60,7 +60,7 @@ sudo ansible-playbook -i "localhost," -c local containernet/ansible/install.yml
 
 The playbook installs the packages, Docker and Open vSwitch. It builds and installs `mnexec` and builds the example image `containernet_example:debian13`. If NetworkManager is installed, the playbook also tells it to leave the devices of a lab alone ([doc/vm-integration.md](doc/vm-integration.md)).
 
-The clone can have any name and any place. Give the path of its `ansible/install.yml` to the playbook. You can run the playbook again, for example after a `git pull`.
+The clone can have any name and any place. Give the path of its `ansible/install.yml` to the playbook. You can run the playbook again, for example after a `git pull`. To install Podman in place of Docker, follow [doc/podman.md](doc/podman.md).
 
 Finally, install Containernet in a virtual environment (venv). On the supported systems, pip does not install into the Python of the system, also not for root (PEP 668, the error `externally-managed-environment`). Create the venv in the clone and activate it:
 
@@ -298,7 +298,7 @@ sudo env PATH="$PATH" python3 examples/internetinabox.py
 
 ### Podman as a second engine
 
-The playbook option `-e containernet_engine=podman` installs Podman in place of Docker. The Python code stays on the Docker API, and Podman serves this API on its socket. The Podman support is best effort. Docker stays the default.
+The playbook option `-e containernet_engine=podman` installs Podman in place of Docker. The Python code stays on the Docker API, and Podman serves this API on its socket. The Podman support is best effort. Docker stays the default. [doc/podman.md](doc/podman.md) has the details.
 
 ### Lab images without network tools
 
@@ -379,6 +379,7 @@ A switch without `dpid` gets its datapath id from the first number in its name, 
 
 - [doc/vm-integration.md](doc/vm-integration.md): connect VMs and host devices to a lab with `addExternal()`.
 - [doc/compose-networks.md](doc/compose-networks.md): connect the network of a Docker Compose project to a lab.
+- [doc/podman.md](doc/podman.md): use Podman in place of Docker.
 - [examples/README.md](examples/README.md): the examples of Mininet and the Containernet examples `internetinabox.py` and `vmnet.py`.
 - [checks/README.md](checks/README.md): how the checks run and how to add one.
 - The [Mininet website](http://mininet.org/) has the documentation of Mininet. `pydoc mininet.net` shows the API.
@@ -453,7 +454,7 @@ Two old names of Mininet still work. `mn --switch ovsk` means `--switch ovs`. `i
 - `examples/internetinabox.py` needs libvirt, which the install does not give.
 - A `CPULimitedHost` needs cgroup v2. On a system that boots with cgroup v1, `CPULimitedHost` raises an error.
 - The nested Docker deployment does not support the resource limits of containers.
-- Podman needs Podman 5.1 or later and no Docker on the same machine.
+- Podman needs Podman 5.1 or later and no Docker on the same machine. [doc/podman.md](doc/podman.md) lists the supported systems and the differences from Docker.
 
 ## Tests
 
