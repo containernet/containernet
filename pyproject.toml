@@ -33,4 +33,4 @@ mn = "mininet.mn:main"
 packages = ["mininet", "mininet.examples"]
 
 [tool.setuptools.dynamic]
-version = { attr = "mininet.net.CONTAINERNET_VERSION" }
+version = { attr = "mininet.net.VERSION" }

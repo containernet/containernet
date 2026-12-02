@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Test the command line of mn: its choices, the error
+"""Test the command line of mn: its choices, its version, the error
    for a busy controller port, its tests and its CLI. The test runs the
    installed mn command."""
 
@@ -10,6 +10,7 @@ import socket
 import subprocess
 import tempfile
 import unittest
+from importlib.metadata import version
 
 import mininet.cli
 from mininet.clean import cleanup
@@ -84,6 +85,10 @@ class testMn( unittest.TestCase ):
         out = mn( '--help' )
         for option in ( '--cluster', '--placement', '--innamespace' ):
             self.assertNotIn( option, out )
+
+    def testVersion( self ):
+        "mn --version prints the version of the installed package"
+        self.assertEqual( mn( '--version' ).strip(), version( 'mininet' ) )
 
     def testBusyPort( self ):
         "mn stops and names the process that listens on its controller port"

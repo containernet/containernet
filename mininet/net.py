@@ -96,9 +96,9 @@ from mininet.util import ( quietRun, errRun, errFail, fixLimits, numCores,
                            ipAdd, waitListening )
 from mininet.term import cleanUpScreens, makeTerms
 
-# Mininet version: should be consistent with README and LICENSE
-VERSION = "2.3.1b1"
-CONTAINERNET_VERSION = "3.0"
+# The only version: mn --version, mnexec -v and the version of the package
+VERSION = "3.0"
+CONTAINERNET_VERSION = VERSION
 
 class Mininet:
     "Network emulation with hosts spawned in network namespaces."
