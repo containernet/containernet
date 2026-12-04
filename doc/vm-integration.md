@@ -79,19 +79,20 @@ How to remove a NIC from the network manager:
 | ifupdown | No `auto` line and no `iface` stanza for the NIC |
 
 If the package `network-manager` is installed, the playbook writes `/etc/NetworkManager/conf.d/99-containernet.conf` and reloads NetworkManager.
-The file adds these name patterns to `unmanaged-devices`:
+The file adds these rules to `unmanaged-devices`:
 
-- `*-eth*`: the links of the lab nodes, for example `h1-eth0` and `s1-eth1`.
-- `cnxv*`: the veth pairs `cnxv<n>a` and `cnxv<n>b` of `addExternal()`.
-- `ovs-system`: the datapath device of Open vSwitch.
-- `s?` and `s??`: the switches with a name of `s` and one or two more characters, for example `s1` to `s99`.
+- `interface-name:*-eth*`: the links of the lab nodes, for example `h1-eth0` and `s1-eth1`.
+- `interface-name:cnxv*`: the veth pairs `cnxv<n>a` and `cnxv<n>b` of `addExternal()`.
+- `driver:openvswitch`: all Open vSwitch bridges and internal ports, regardless of name (including `ovs-system`, `s1`, `s100`, `sw-lab0`, etc.).
+- `interface-name:ovs-system`, `interface-name:s?` and `interface-name:s??`: fallback patterns for `ovs-system` and `LinuxBridge` switches `s1` to `s99`.
 
 The file does not cover a device that you give to `addExternal()`, for example a lab NIC.
 The playbook cannot know its name, so step 3 stays necessary for each lab NIC.
 
 The patterns have these limits:
 
-- A switch with another name, for example `s100`, `sw10` or `br1`, does not match. Add its name to the file of your own, as for a lab NIC.
+- A `LinuxBridge` switch with a name outside `s1` to `s99` does not match. Add its name to the file of your own, as for a lab NIC.
+- `driver:openvswitch` makes all Open vSwitch bridges unmanaged by NetworkManager, including bridges outside of a lab.
 - Each device with `-eth` in its name is unmanaged, also a device outside of a lab.
 - The playbook replaces its file at each run. Put your own names into another file with `unmanaged-devices+=`, as in the table above.
 - If you install NetworkManager after the playbook, run the playbook again.

@@ -96,7 +96,9 @@ from mininet.net import Containernet
 from mininet.node import OVSSwitch
 net = Containernet()
 s1 = net.addSwitch( 's1', cls=OVSSwitch, failMode='standalone' )
+sw = net.addSwitch( 'sw-nm0', cls=OVSSwitch, failMode='standalone' )
 net.addLink( net.addHost( 'h1' ), s1 )
+net.addLink( net.addHost( 'h2' ), sw )
 net.addExternal( 'cnetck0', s1 )
 net.start()
 time.sleep( 5 )
@@ -106,8 +108,8 @@ net.stop()
 EOF
     root python3 "$CHECK_DIR/nm.py" > "$CHECK_DIR/nm.log" 2>&1; rc=$?
     sudo ip link del cnetck0
-    lab=$(grep -E '^(s1|s1-eth[0-9]+|cnxv[0-9]+[ab]|ovs-system):' "$CHECK_DIR/nm.log"); echo "nmcli in a lab:" $lab
-    [ "$rc" = 0 ] && [ "$(wc -l <<< "$lab")" -ge 5 ] || { tail -n 5 "$CHECK_DIR/nm.log"; fail "the lab for NetworkManager failed (exit code $rc)"; }
+    lab=$(grep -E '^(s1|sw-nm0|s1-eth[0-9]+|sw-nm0-eth[0-9]+|cnxv[0-9]+[ab]|ovs-system):' "$CHECK_DIR/nm.log"); echo "nmcli in a lab:" $lab
+    [ "$rc" = 0 ] && [ "$(wc -l <<< "$lab")" -ge 7 ] || { tail -n 5 "$CHECK_DIR/nm.log"; fail "the lab for NetworkManager failed (exit code $rc)"; }
     ! grep -v ':unmanaged$' <<< "$lab" || fail "NetworkManager manages a lab device"
     nm="NetworkManager leaves the lab alone"
 fi
