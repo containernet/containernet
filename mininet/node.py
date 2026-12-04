@@ -443,13 +443,34 @@ class Node:
 
     def pexec( self, *args, **kwargs ):
         """Execute a command using popen
+           timeout: seconds to wait before killing the command (optional)
            returns: out, err, exitcode"""
-        popen = self.popen( *args, stdin=PIPE, stdout=PIPE, stderr=PIPE,
-                            **kwargs )
+        timeout = kwargs.pop( 'timeout', None )
+        kwargs.setdefault( 'stdin', PIPE )
+        kwargs.setdefault( 'stdout', PIPE )
+        kwargs.setdefault( 'stderr', PIPE )
+        popen = self.popen( *args, **kwargs )
+        if popen is None:
+            return '', '', 1
         # Warning: this can fail with large numbers of fds!
-        out, err = popen.communicate()
+        try:
+            out, err = popen.communicate( timeout=timeout )
+        except TimeoutExpired:
+            popen.kill()
+            try:
+                popen.communicate( timeout=1 )
+            except TimeoutExpired:
+                for stream in ( popen.stdin, popen.stdout, popen.stderr ):
+                    if stream is not None:
+                        stream.close()
+                popen.wait()
+            raise
         exitcode = popen.wait()
-        return out.decode(), err.decode(), exitcode
+        if isinstance( out, bytes ):
+            out = out.decode()
+        if isinstance( err, bytes ):
+            err = err.decode()
+        return out or '', err or '', exitcode
 
     def netCmd( self, *args, **kwargs ):
         "cmd() for a command of the network setup: ip, tc or ethtool"
@@ -1098,11 +1119,15 @@ class Docker ( Host ):
     def popen( self, *args, **kwargs ):
         """Return a Popen() object in node's namespace
            args: Popen() args, single list, or string
-           kwargs: Popen() keyword args"""
+           kwargs: Popen() keyword args (tty=True allocates a pty)"""
         if not self._is_container_running():
             error( "ERROR: Can't connect to Container \'%s\'' for docker host \'%s\'!\n" % (self.did, self.name) )
-            return
-        mncmd = ["docker", "exec", "-t", "%s.%s" % (self.dnameprefix, self.name)]
+            return None
+        tty = kwargs.pop( 'tty', False )
+        mncmd = [ "docker", "exec" ]
+        if tty:
+            mncmd.append( "-t" )
+        mncmd.append( "%s.%s" % ( self.dnameprefix, self.name ) )
         return Host.popen( self, *args, mncmd=mncmd, **kwargs )
 
     def cmd(self, *args, **kwargs ):

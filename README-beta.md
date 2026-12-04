@@ -368,6 +368,8 @@ Containernet keeps a control shell in each node. The `cmd()` method of a node se
 
 `d1.cmdDetached( '<command>' )` runs a command in the container through the engine, without the control shell, and returns at once. Use it to start a service. The service keeps running when the script exits without `net.stop()`. The output of the command is not kept, so redirect it to a file.
 
+`d1.pexec( '<command>', timeout=... )` and `d1.popen( '<command>' )` run `docker exec` without allocating a pty by default (`tty=False`), keeping `stdout` and `stderr` separate and avoiding `SIGHUP` on backgrounded commands when the call returns. Pass `tty=True` when a command requires a pty. On a Docker host, `timeout=` kills the `docker exec` client process.
+
 `cleanup()` of a node closes its control shell and its terminal (pty). The container or the switch keeps running. A later `cmd()` of a Docker host starts a new control shell.
 
 This script starts a service and exits. The lab keeps running until `mn -c` removes it:
@@ -488,6 +490,7 @@ Two old names of Mininet still work. `mn --switch ovsk` means `--switch ovs`. `i
 - A node with a long name gets a short default interface name, see [Interface names](#interface-names). Version 3 failed with an error of `ip link`.
 - `addSwitch()` refuses a switch name of more than 15 characters. Version 3 created a switch without its network device.
 - Two switches of a network never get the same datapath id, see [Datapath ids](#datapath-ids). Version 3 gave `sw-lan10` and `sw-dmz10` the same id and raised an exception for a name without a number.
+- `Docker.popen()` and `Docker.pexec()` run `docker exec` without a pty by default (`tty=False`), keeping `stdout` and `stderr` separate and avoiding `SIGHUP` on backgrounded commands. Pass `tty=True` for the old behavior.
 
 ### Known limits
 

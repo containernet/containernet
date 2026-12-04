@@ -295,6 +295,49 @@ class testNodes( unittest.TestCase ):
                 finally:
                     cleanup()
 
+    def testDockerPexecNonTtyAndTimeout( self ):
+        """Docker.popen()/pexec() defaults to non-pty (separate stdout/stderr,
+           no SIGHUP on background daemons), supports timeout= and tty=True,
+           and handles stopped containers cleanly"""
+        net = Containernet( controller=None )
+        d1 = net.addDocker( 'd1', dimage=IMAGE )
+        client = docker.from_env()
+        try:
+            net.start()
+            out, err, rc = d1.pexec(
+                [ 'bash', '-c', 'printf "out\\n"; printf "err\\n" >&2; exit 7' ] )
+            self.assertEqual( ( out, err, rc ), ( 'out\n', 'err\n', 7 ) )
+            # Caller overrides stderr=STDOUT or text=True without decode crash
+            merged, emptyErr, rc = d1.pexec(
+                [ 'bash', '-c', 'printf "a\\n"; printf "b\\n" >&2' ],
+                stderr=subprocess.STDOUT )
+            self.assertEqual( ( sorted( merged.splitlines() ), emptyErr, rc ),
+                              ( [ 'a', 'b' ], '', 0 ) )
+            textOut, textErr, rc = d1.pexec( [ 'printf', 'hi' ], text=True )
+            self.assertEqual( ( textOut, textErr, rc ), ( 'hi', '', 0 ) )
+            # Background daemon survives pexec() return (no transient pty SIGHUP)
+            _out, _err, rc = d1.pexec(
+                [ 'bash', '-c', 'sleep 1003 </dev/null >/dev/null 2>&1 &' ] )
+            self.assertEqual( rc, 0 )
+            cmds = [ p[ -1 ] for p in client.containers.get( 'mn.d1' ).top()[ 'Processes' ] ]
+            self.assertIn( 'sleep 1003', cmds )
+            # timeout= kills hanging command promptly
+            start = time.monotonic()
+            with self.assertRaises( subprocess.TimeoutExpired ):
+                d1.pexec( [ 'sleep', '30' ], timeout=0.5 )
+            self.assertLess( time.monotonic() - start, 5 )
+            # Opt-in tty=True allocates a pty
+            ttyOut, _ttyErr, ttyRc = d1.pexec(
+                [ 'bash', '-c', 'test -t 1 && echo yes' ], tty=True )
+            self.assertEqual( ttyRc, 0 )
+            self.assertIn( 'yes', ttyOut )
+            # Stopped container returns exit code 1 instead of crashing
+            client.api.stop( d1.did, timeout=0 )
+            with self.assertLogs( 'mininet', level='ERROR' ):
+                self.assertEqual( d1.pexec( [ 'true' ] ), ( '', '', 1 ) )
+        finally:
+            net.stop()
+
 
 if __name__ == '__main__':
     unittest.main()
