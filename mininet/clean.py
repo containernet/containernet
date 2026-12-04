@@ -104,11 +104,15 @@ class Cleanup:
                              for link in links[ i : i + n ] )
             sh( '( %s ) 2> /dev/null' % cmd )
 
-        info( "*** Removing the veth pairs of addExternal()\n" )
-        # One delete removes both ends cnxv<n>a and cnxv<n>b
-        for end in re.findall( r'^\d+: (cnxv\d+a)[@:]',
+        info( "*** Removing the veth pairs of addExternal() and makeIntfPair()\n" )
+        # One delete removes both ends cnxv<n>a/b or cnxvl<n>a/b
+        seen = set()
+        for end in re.findall( r'^\d+: (cnxvl?\d+[ab])[@:]',
                                sh( 'ip -o link show' ), re.M ):
-            sh( 'ip link del ' + end )
+            pair = end[ :-1 ]
+            if pair not in seen:
+                seen.add( pair )
+                sh( 'ip link del %s 2>/dev/null' % end )
 
         # Containernet should also cleanup pending Docker
         # Podman waits for the stop timeout before a forced removal kills

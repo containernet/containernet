@@ -177,6 +177,21 @@ def canonicalIntfName( name, n ):
     keep = min( 4, IFNAMELEN - 4 - len( suffix ) )
     return name[ :keep ] + intfTags[ name ] + suffix
 
+
+_vethSeq = 0
+
+
+def _tempVethName( side ):
+    """Return a unique temporary veth name matching cnxv* for NetworkManager
+       without colliding with addExternal()'s cnxv<n>[ab] names"""
+    global _vethSeq
+    while True:
+        name = 'cnxvl%d%s' % ( _vethSeq, side )
+        _vethSeq += 1
+        if not os.path.exists( '/sys/class/net/' + name ):
+            return name
+
+
 def makeIntfPair( intf1, intf2, addr1=None, addr2=None, node1=None, node2=None,
                   deleteIntfs=True, runCmd=None ):
     """Make a veth pair connnecting new interfaces intf1 and intf2
@@ -196,37 +211,55 @@ def makeIntfPair( intf1, intf2, addr1=None, addr2=None, node1=None, node2=None,
         netns within a Docker container since it does not know
         the other process (process not found error).
         So we have to do it different:
-        We create the veth pair inside the default netns and move them
-        into their netns (container) afterwards.
+        We create the veth pair inside the default netns using temporary
+        unique cnxvl* names for namespace-bound endpoints, then atomically
+        move and rename each endpoint into its target namespace so names
+        such as eth0 never collide in the root namespace or race
+        NetworkManager.
     """
     # runCmd runs in the default namespace of the server of both nodes
     # (default: this host)
     sh = runCmd or partial( quietRun, shell=True )
-    if deleteIntfs:
-        # Delete any old interfaces with the same names
-        sh( 'ip link del ' + intf1 )
-        sh( 'ip link del ' + intf2 )
+    ns1 = node1 is not None and getattr( node1, 'inNamespace', False )
+    ns2 = node2 is not None and getattr( node2, 'inNamespace', False )
 
-    # first: create the veth pair in default namespace
-    if addr1 is None and addr2 is None:
-        cmdOutput = sh( 'ip link add name %s '
-                        'type veth peer name %s ' %
-                        ( intf1, intf2 ) )
-    else:
-        cmdOutput = sh( 'ip link add name %s '
-                        'address %s '
-                        'type veth peer name %s '
-                        'address %s ' %
-                        (  intf1, addr1, intf2, addr2 ) )
+    if deleteIntfs:
+        # Delete any old interfaces with the same names without touching
+        # root-namespace devices for endpoints that belong to a node netns
+        if not ns1:
+            sh( 'ip link del ' + intf1 )
+        else:
+            node1.netCmd( 'ip link del ' + intf1 )
+        if not ns2:
+            sh( 'ip link del ' + intf2 )
+        else:
+            node2.netCmd( 'ip link del ' + intf2 )
+
+    tmp1 = _tempVethName( 'a' ) if ns1 else intf1
+    tmp2 = _tempVethName( 'b' ) if ns2 else intf2
+
+    spec1 = 'name %s' % tmp1
+    if addr1 is not None:
+        spec1 += ' address %s' % addr1
+    spec2 = 'name %s' % tmp2
+    if addr2 is not None:
+        spec2 += ' address %s' % addr2
+
+    cmdOutput = sh( 'ip link add %s type veth peer %s' % ( spec1, spec2 ) )
     if cmdOutput:
         raise Exception( "Error creating interface pair (%s,%s): %s " %
                          ( intf1, intf2, cmdOutput ) )
-    # second: move both endpoints into the corresponding namespaces
-    # (without a node, the endpoint stays in the default namespace)
-    if node1 is not None:
-        moveIntf( intf1, node1, runCmd=runCmd or quietRun )
-    if node2 is not None:
-        moveIntf( intf2, node2, runCmd=runCmd or quietRun )
+    try:
+        if node1 is not None:
+            moveIntf( tmp1, node1, runCmd=runCmd or quietRun,
+                      newName=intf1 if ns1 else None )
+        if node2 is not None:
+            moveIntf( tmp2, node2, runCmd=runCmd or quietRun,
+                      newName=intf2 if ns2 else None )
+    except Exception:
+        sh( 'ip link del ' + tmp1 )
+        sh( 'ip link del ' + tmp2 )
+        raise
 
 def retry( retries, delaySecs, fn, *args, **keywords ):
     """Try something several times before giving up.
@@ -242,12 +275,14 @@ def retry( retries, delaySecs, fn, *args, **keywords ):
         sleep( delaySecs )
         tries += 1
 
-def moveIntfNoRetry( intf, dstNode, printError=False, runCmd=quietRun ):
+def moveIntfNoRetry( intf, dstNode, printError=False, runCmd=quietRun,
+                     newName=None ):
     """Move interface to node, without retrying.
        intf: string, interface
         dstNode: destination Node
         printError: if true, print error
-        runCmd: function to run shell commands (quietRun)"""
+        runCmd: function to run shell commands (quietRun)
+        newName: optional name to assign inside dstNode's namespace"""
     intf = str( intf )
     # A Docker host takes the PID of its container again: a restarted
     # container has a new one
@@ -255,6 +290,8 @@ def moveIntfNoRetry( intf, dstNode, printError=False, runCmd=quietRun ):
     if refreshPid:
         refreshPid()
     cmd = 'ip link set %s netns %s' % ( intf, dstNode.pid )
+    if newName and newName != intf:
+        cmd += ' name ' + newName
     cmdOutput = runCmd( cmd )
     # If ip link set does not produce any output, then we can assume
     # that the link has been moved successfully.
@@ -267,14 +304,15 @@ def moveIntfNoRetry( intf, dstNode, printError=False, runCmd=quietRun ):
     return True
 
 def moveIntf( intf, dstNode, printError=True,
-              retries=3, delaySecs=0.001, runCmd=quietRun ):
+              retries=3, delaySecs=0.001, runCmd=quietRun, newName=None ):
     """Move interface to node, retrying on failure.
        intf: string, interface
        dstNode: destination Node
        printError: if true, print error
-       runCmd: function to run shell commands (quietRun)"""
+       runCmd: function to run shell commands (quietRun)
+       newName: optional name to assign inside dstNode's namespace"""
     retry( retries, delaySecs, moveIntfNoRetry, intf, dstNode,
-           printError=printError, runCmd=runCmd )
+           printError=printError, runCmd=runCmd, newName=newName )
 
 # Support for dumping network
 

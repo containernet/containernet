@@ -395,7 +395,7 @@ for node in net.hosts + net.switches:
 
 `addLink()` names the interfaces of a link `<node>-eth<n>`, for example `h1-eth0`. `<n>` is the port number. Linux allows at most 15 characters in an interface name. If `<node>-eth<n>` is longer, Containernet shortens the node part to the first 4 characters of the node name plus a tag of 4 hex digits: `<first 4 characters><tag>-eth<n>`. For example, the node `mail-server` gets `mailab9f-eth0`. Containernet computes the tag from the CRC-32 checksum of the node name. Each node in the program gets a different tag, and a node gets the same tag on each run. From port 1000 on, the name keeps only 3 characters of the node name. A name that fits stays as it is.
 
-In a script, `link.intf1.name` and `link.intf2.name` give the interface names of a link. `host.intf().name` gives the name of the first interface of a host.
+In a script, `link.intf1.name` and `link.intf2.name` give the interface names of a link. `host.intf().name` gives the name of the first interface of a host. With the default `fast=True`, custom names such as `intfName1='eth0'` are staged under temporary `cnxvl*` names and atomically moved and renamed inside each node's network namespace without colliding with host interfaces.
 
 A switch name can have at most 15 characters, because Linux creates a network device with the name of the switch. `addSwitch()` raises an exception for a longer name.
 

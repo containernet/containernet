@@ -295,6 +295,39 @@ class testNodes( unittest.TestCase ):
                 finally:
                     cleanup()
 
+    def testLinkCustomNamesInNamespace( self ):
+        """addLink() with custom container interface names such as eth0 creates
+           each endpoint directly in its target namespace without colliding
+           with root-namespace interfaces"""
+        net = Containernet( controller=None, switch=OVSBridge,
+                            dockerNetMode='none' )
+        d1 = net.addDocker( 'd1', dimage=IMAGE, ip=None )
+        d2 = net.addDocker( 'd2', dimage=IMAGE, ip=None )
+        # Pre-existing host interface whose name matches the second link
+        subprocess.call( [ 'ip', 'link', 'del', 'cnxtcol0' ],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL )
+        subprocess.check_call( [ 'ip', 'link', 'add', 'cnxtcol0',
+                                 'type', 'dummy' ] )
+        try:
+            net.addLink( d1, d2, intfName1='eth0', intfName2='eth0',
+                         params1={ 'ip': '10.9.1.1/24' },
+                         params2={ 'ip': '10.9.1.2/24' } )
+            net.addLink( d1, d2, intfName1='cnxtcol0', intfName2='cnxtcol0',
+                         params1={ 'ip': '10.9.2.1/24' },
+                         params2={ 'ip': '10.9.2.2/24' } )
+            net.start()
+            self.assertTrue( os.path.exists( '/sys/class/net/cnxtcol0' ) )
+            self.assertIn( 'eth0', d1.nameToIntf )
+            self.assertIn( 'eth0', d2.nameToIntf )
+            self.assertIn( 'cnxtcol0', d1.nameToIntf )
+            self.assertEqual( net.ping( [ d1 ], manualdestip='10.9.1.2' ), 0.0 )
+            self.assertEqual( net.ping( [ d1 ], manualdestip='10.9.2.2' ), 0.0 )
+        finally:
+            net.stop()
+            subprocess.call( [ 'ip', 'link', 'del', 'cnxtcol0' ],
+                             stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL )
+
 
 if __name__ == '__main__':
     unittest.main()
